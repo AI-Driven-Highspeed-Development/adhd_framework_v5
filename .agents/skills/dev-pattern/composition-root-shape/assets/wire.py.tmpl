@@ -1,0 +1,59 @@
+# adhd:composition-root
+"""Wires __MODULE__ and starts it. The only file in the module that reads the
+environment or the instance config; everything else receives values as
+arguments.
+
+Copy to modules/<module path>/wire.py and replace every __PLACEHOLDER__.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[__DEPTH_TO_REPO_ROOT__]
+STATE = REPO / "project" / "state" / "__MODULE_PATH__"
+CONFIG = REPO / "project" / "config" / "__MODULE_PATH__.toml"
+
+# Env name -> toml key. A variable present in the environment wins.
+_OVERRIDES = {
+    "__ENV_NAME__": "__toml_key__",
+}
+
+
+def _load_env() -> None:
+    from dotenv import load_dotenv
+
+    load_dotenv(REPO / ".env")
+
+
+def _settings() -> dict:
+    if not CONFIG.is_file():
+        raise SystemExit(f"missing instance config: {CONFIG}")
+    cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    for env_name, key in _OVERRIDES.items():
+        if env_name in os.environ:
+            cfg[key] = os.environ[env_name]
+    cfg["__int_key__"] = int(cfg["__int_key__"])
+    return cfg
+
+
+def _secret(name: str) -> str:
+    value = os.environ.get(name, "")
+    if not value:
+        raise SystemExit(f"{name} is not set. Copy .env.example to .env and fill it in.")
+    return value
+
+
+def main(argv: list[str]) -> None:
+    _load_env()
+    cfg = _settings()
+    from __PACKAGE_NAME__ import build  # the module's own entry, which never reads os.environ
+
+    build(state_dir=STATE, api_key=_secret("__SECRET_ENV_NAME__"), **cfg).run()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

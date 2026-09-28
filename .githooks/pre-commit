@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Gate suite pre-commit: fail loud before any commit that breaks the framework.
+# Wired once via: git config core.hooksPath .githooks
+set -u
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+python3 .agents/skills/dev-pattern/skill-format/scripts/check_skill.py .agents/skills || fail=1
+python3 .agents/skills/dev-pattern/skill-format/scripts/check_gates.py . || fail=1
+python3 .agents/skills/dev-pattern/charter-format/scripts/check_agents_md.py . || fail=1
+python3 .agents/skills/dev-pattern/module-shape/scripts/verify_modules.py . || fail=1
+python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --check || fail=1
+python3 .agents/skills/dev-pattern/citation-format/scripts/check_cif_references.py . || fail=1
+python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py . || fail=1
+python3 .agents/skills/dev-pattern/composition-root-shape/scripts/check_env_reads.py . || fail=1
+if [ "$fail" != 0 ]; then
+  echo "pre-commit: gate suite FAILED - fix the FAIL lines above, then commit again"
+  exit 1
+fi
+echo "pre-commit: gate suite green"

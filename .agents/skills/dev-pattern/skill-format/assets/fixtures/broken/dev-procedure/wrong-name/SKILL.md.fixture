@@ -1,0 +1,19 @@
+---
+name: some-other-name
+description: >
+  Use when proving that the skills gate notices a name that disagrees with
+  its own directory, which is how a half-finished rename hides.
+metadata:
+  category: dev-procedure
+  version: "1"
+  requires: ""
+  gates: check_skill
+---
+
+# Wrong name
+
+## When
+Never - this is a fixture.
+
+## DONE means
+- the gate flagged the name/directory mismatch.

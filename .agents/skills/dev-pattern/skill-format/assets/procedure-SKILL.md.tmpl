@@ -1,0 +1,36 @@
+<!--
+Scaffold for a procedure skill. Copy to .agents/skills/<dev|ops|domain>-procedure/<name>/SKILL.md, fill every __PLACEHOLDER__, then delete all comment lines (lines starting with # inside the frontmatter, and the HTML comments).
+-->
+---
+name: __KEBAB_CASE_NAME__
+# ^ a verb from the closed set, then its object, joined by single hyphens; must equal the folder name
+description: >
+  __ONE_TO_THREE_SENTENCES_THIRD_PERSON__ Use when __THE_TRIGGER_CONDITION__.
+# ^ agents decide whether to load this skill from this text alone
+metadata:
+  category: __DEV_OR_OPS_OR_DOMAIN__-procedure
+  # ^ dev = works on the codebase; ops = runs/maintains the deployment;
+  #   domain = one product area's workflows. Must equal the folder name.
+  version: "1"
+  requires: "__COMMA_SEPARATED_SKILL_NAMES_OR_EMPTY__"
+  # ^ other skills this builds on, including the pattern skill of every kind of thing it creates or edits
+  gates: "__COMMA_SEPARATED_CHECK_NAMES_OR_EMPTY__"
+  # ^ runnable machine checks whose clean exit proves the work is done
+---
+
+# __Title__
+
+## When
+__The conditions under which this skill applies. Concrete and specific: name the file types, directories, or situations. A fresh reader with zero context must recognize their task here.__
+
+## Steps
+1. __Imperative, individually verifiable step. One action per step.__
+2. __Run scripts/<helper> or copy from assets/<file> with exact commands.__
+3. __Read references/<file> only if the step needs the deeper know-how.__
+
+## Edge cases
+- __Known failure modes and what to do about each.__
+
+## DONE means
+- __Gate command__ exits 0, and
+- __One or more pieces of verifiable evidence (command output, diffs, counts). Verbal claims of completion do not count.__

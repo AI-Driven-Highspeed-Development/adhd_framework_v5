@@ -1,0 +1,39 @@
+<!--
+Scaffold for a pattern skill. Copy to .agents/skills/<dev|ops|domain>-pattern/<name>/SKILL.md, fill every __PLACEHOLDER__, then delete all comment lines (lines starting with # inside the frontmatter, and the HTML comments).
+-->
+---
+name: __KEBAB_CASE_NAME__
+# ^ lowercase words joined by hyphens, naming the solution; must equal the folder name
+description: >
+  __THE_QUESTION_A_READER_ASKS_WHEN_THEY_HAVE_THIS_PROBLEM__? Use when __THE_SITUATION__, or when writing or reviewing __THE_CODE_WORDS_THAT_SIGNAL_IT__.
+# ^ the question comes first and ends in '?'; the harness surfaces the skill on this text alone
+metadata:
+  category: __DEV_OR_OPS_OR_DOMAIN__-pattern
+  version: "1"
+  # ^ bump when a required part of The way changes, since every place following it must change too
+  requires: ""
+  gates: "__GATE_SCRIPT_NAME_OR_review__"
+  # ^ a script in this skill's scripts/ that fails the Smells a script can see, or review
+  applies-to: "__PATH_GLOB_WHERE_IT_BINDS__"
+---
+
+# __Name in prose__
+
+## When
+__The situation, concrete enough that a reader can tell whether their task is in it.__
+
+## The way
+__The solution shown as real code or a real excerpt, with the required parts said to be required. Link assets/ for anything meant to be copied.__
+
+## Smells
+- __What choosing wrongly looks like in a diff. Say which ones the gate catches.__
+
+## Related
+__Related pattern skills as links to their folders, or "None yet."__
+
+## Coverage
+__Only when this skill owns a gate script: what the script walks and fails, and which Smells stay review's job.__
+
+## DONE means
+- __The gate command__ exits 0, and
+- the diff shows none of the Smells above.

@@ -1,0 +1,1 @@
+This folder is version 5 of the ADHD framework, packaged so a new project can be started by copying the tree. It holds the rules, the procedures for common work, and the checks that decide whether that work is done. There is no product in it.

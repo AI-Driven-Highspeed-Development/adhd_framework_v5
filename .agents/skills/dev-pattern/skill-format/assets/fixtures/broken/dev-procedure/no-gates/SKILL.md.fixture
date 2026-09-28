@@ -1,0 +1,16 @@
+---
+name: no-gates
+description: >
+  Use when proving that the skills gate rejects a skill claiming no machine
+  check at all, since a skill with no gate cannot prove its work is done.
+metadata:
+  category: dev-procedure
+  version: "1"
+  requires: "does-not-exist"
+  gates: ""
+---
+
+# No gates
+
+## When
+Never - this is a fixture.

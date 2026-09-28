@@ -1,0 +1,27 @@
+name: gates
+
+# The gate suite, run for everyone rather than only for clones that happen to
+# have the commit hook wired. core.hooksPath is per-clone configuration, so a
+# fresh clone has no enforcement until someone sets it - this job is what makes
+# the gates true for the repository rather than for a working copy.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # The suite is defined once, in the hook script. CI runs that same
+      # definition instead of listing the gates again, so the two can never
+      # drift into checking different things.
+      - name: gate suite
+        run: bash .githooks/pre-commit
+      - name: gate self-tests
+        run: python3 .agents/skills/dev-procedure/run-tests/scripts/run_gate_tests.py .
