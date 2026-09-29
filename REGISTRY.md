@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-09-29 13:22_
+_generated: 2026-09-29 14:01_
 
 ## Modules
 
@@ -22,7 +22,7 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | generate-registry | dev-procedure | 2 | generate_registry | Use when anything REGISTRY.md lists has changed - a module, a skill, a gate, a pattern, a blueprint status - or when a gate reports REGISTRY.md stale. |
 | implement-code | dev-procedure | 6 | check_skill,check_gates,check_agents_md,verify_modules,generate_registry,check_cif_references,check_blueprint_format,check_env_reads,check_config,generate_gitignore,check_gitignore | Use when implementing code changes in this repo - the standard implementation procedure: read and question the request/blueprint, the before half of... |
 | run-tests | dev-procedure | 2 | run_gate_tests | Use when a change's blueprint or the user request asked for tests, or the user asks to run tests directly. |
-| sancheck-impl | dev-procedure | 4 | review | Use on every change, before and after implementing - the sanity check. |
+| sancheck-impl | dev-procedure | 5 | review | Use on every change, before and after implementing - the sanity check. |
 | verify-fresh-reader | dev-procedure | 2 | review | Use ONLY when the user asks for it by name. |
 
 ## Gates

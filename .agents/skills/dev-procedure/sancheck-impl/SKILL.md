@@ -10,7 +10,7 @@ description: >
   fix and re-check until PASS.
 metadata:
   category: dev-procedure
-  version: "4"
+  version: "5"
   requires: ""
   gates: review
 ---
@@ -26,6 +26,7 @@ Before the change:
 
 1. **Quick list - always.** Answer each question; a yes means doing what follows it.
    - Am I guessing what is wanted? Ask first. An unanswered question blocks the work until the user answers or waives it.
+   - Is the purpose of what I am about to build not evident, does it depend on something already refused, or is the request still ambiguous? Ask the purpose, drop the dependent, or clarify it, before any of the work (root charter, Part I, "Value before scope").
    - Is it hard to undo? That covers deleting, overwriting, stored data, git history, and anything outside this repository - remote machines, pushes, running services. Say exactly what will be lost or changed and wait for the user's yes.
    - Is it reaching further than the request suggested - another module, a rule file (charter, skill, gate script), an interface other code uses? Run the full checks in step 2.
    - Does the request bend a rule for this one piece of work, or change a framework file in a way that breaks a principle? Refuse it, name the rule, and offer no exception or way around it (root charter, Part I, "Rules change only as rules").

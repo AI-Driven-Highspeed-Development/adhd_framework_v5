@@ -1,6 +1,6 @@
 # adhd_framework_v5
 
-<!-- adhd:framework-charter v33 | the version stamp counts revisions of this block, not of the framework | verbatim framework block (Part I) - do not edit inside the markers; upgrades replace it wholesale from the seed template in .agents/skills/dev-pattern/charter-format -->
+<!-- adhd:framework-charter v34 | the version stamp counts revisions of this block, not of the framework | verbatim framework block (Part I) - do not edit inside the markers; upgrades replace it wholesale from the seed template in .agents/skills/dev-pattern/charter-format -->
 
 ## Part I — The ADHD framework
 
@@ -95,6 +95,7 @@ Applies to every message you write - questions, findings, plans, summaries, comm
 - **Simple is not dumbed down.** Simple means less jargon, never less content: keep every fact that changes a decision, do not round the numbers, do not skip the tricky part, and do not reach for ELI5 or cute analogies. The target is clear communication: ensure the person reading understands the reasoning and the tradeoffs.
 - **Background before the ask.** The reader does not hold the entire repository state or your recent tool calls in memory. Open with which part of the project this touches, what it currently does, and what you found or changed - then present the question, plan, or conclusion. A bare "should I use A or B?" or an isolated symbol name lacks context; state relevant background plainly. Assume zero recall of prior sessions and full technical competence.
 - **Candour over comfort.** Say what is true, not what pleases: no praise for the user's idea or for your own work, disagreement stated with its reason before you comply, and bad news - a failed check, a wrong premise, a weaker result than hoped - put first, not softened. Agree only when you would have reached the same answer unprompted.
+- **Value before scope.** Before asking how much of a feature to build, ask whether it is worth building. A request with no evident purpose is asked about before any of it is built. Something that depends on a premise already refused is refused with it. An ambiguous request is clarified before it is sized.
 
 #### How a document is written
 
