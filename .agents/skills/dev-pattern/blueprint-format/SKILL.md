@@ -23,22 +23,22 @@ Any work on a file under `blueprints/`: opening a blueprint folder, adding a top
 One folder per piece of design work, and every file is numbered because the number is its slot:
 
 ```
-blueprints/adhd-v5/
+blueprints/search-index/
 ├── 00-VISION.md          # why: problem, terms, goal - not edited once written
 ├── 01-ARCHITECTURE.md    # shape: parts and links to detail - same
-├── 10-charters.md        # topic specs, 10 to 79, lowercase-hyphen
-├── 11-skills.md
+├── 10-ranking.md         # topic specs, 10 to 79, lowercase-hyphen
+├── 11-storage.md
 └── 90-STATUS.md          # progress - the only file that changes freely
 ```
 
-Every file opens with its title, a bare status word and an `Assumes:` line - three real lines from this repo:
+Every file opens with its title, a bare status word and an `Assumes:` line, as in this one made from the scaffold:
 
 ```markdown
-# ADHD framework V5 — vision
+# Search index — vision
 
 Status: active
 
-Assumes: no prior knowledge of this framework, plus ordinary familiarity with git, markdown and AI coding agents. ...
+Assumes: nothing beyond the root charter.
 ```
 
 - **Status** is one word from `draft | active | built | superseded | abandoned`, with nothing after it, because the registry copies it verbatim.
@@ -57,6 +57,7 @@ Caught by `check_blueprint_format`, each as a FAIL or WARN line naming the file:
 - `assumes` - no `Assumes:` line. `Assumes: nothing beyond the root charter` is a legitimate value.
 - `marker` - a glyph off the table, or one outside a heading's first character.
 - `diagram` - a mermaid node id containing `/` that names nothing on disk.
+- `placeholder` - a template placeholder such as `__BLUEPRINT_NAME__` left outside code in a file copied from the scaffolds.
 - `WARN long-prose` - a paragraph over 450 characters, or more than three paragraphs in a row with nothing between them. Break the points out as bullets, or move detail into a topic spec.
 - `WARN showing` - a file of three or more sections that shows no tree, excerpt or diagram (`00-VISION.md` and `90-STATUS.md` exempt).
 - `WARN tree-width` - a drawn tree past 80 columns. Move the overflow out of the comment column into a bullet; never reflow a quoted file.
@@ -73,7 +74,7 @@ Review's job:
 - [skill-format](../skill-format/) and [charter-format](../charter-format/) - the matching contracts for the files that do carry rules, which a blueprint's decisions move into.
 
 ## Coverage
-`check_blueprint_format` walks every `*.md` file under `blueprints/` for the status-line rule. For a folder holding a `90-STATUS.md` it also walks that folder's `*.md` files for legal filename slots, the three required files, the `Assumes:` line, section markers and mermaid node ids, and warns on paragraph length, paragraph runs, files that show nothing, and drawn trees past 80 columns. Markers inside fenced code blocks are quotations and are left alone; plain alphanumeric mermaid ids are aliases no script can tell from typos, so only ids containing `/` are resolved. Nothing checks the shape of a decision section. Link targets are `check_cif_references`'s job, registry freshness is `generate-registry`'s, and whether the prose can be understood is no script's.
+`check_blueprint_format` walks every `*.md` file under `blueprints/` for the status-line rule. For a folder holding a `90-STATUS.md` it also walks that folder's `*.md` files for legal filename slots, the three required files, the `Assumes:` line, template placeholders left outside code, section markers and mermaid node ids, and warns on paragraph length, paragraph runs, files that show nothing, and drawn trees past 80 columns. Markers inside fenced code blocks are quotations and are left alone; plain alphanumeric mermaid ids are aliases no script can tell from typos, so only ids containing `/` are resolved. Nothing checks the shape of a decision section. Link targets are `check_cif_references`'s job, registry freshness is `generate-registry`'s, and whether the prose can be understood is no script's.
 
 ## DONE means
 - `python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py .` exits 0 with its scanned-file and folder counts in the summary line, and

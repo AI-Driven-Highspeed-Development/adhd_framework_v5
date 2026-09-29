@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-09-28 17:22_
+_generated: 2026-09-29 13:22_
 
 ## Modules
 
@@ -18,10 +18,11 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | author-pattern | dev-procedure | 3 | check_skill, check_gates, check_cif_references, generate_registry, review | Use when writing, changing or removing a pattern skill - a skill under .agents/skills/<area>-pattern/ that fixes the shape one kind of thing takes in... |
 | author-skill | dev-procedure | 4 | check_skill | Use when creating or revising a procedure skill anywhere under .agents/skills/<area>-procedure/. |
 | create-module | dev-procedure | 3 | verify_modules,check_agents_md,generate_registry | Use when adding a module to the tree under modules/, at any depth, or when deciding whether a new thing is a module at all. |
+| generate-gitignore | dev-procedure | 1 | generate_gitignore, check_gitignore | Use when the root .gitignore has no framework block yet, when the block's seed has changed, when a commit is refused because the block is stale, or... |
 | generate-registry | dev-procedure | 2 | generate_registry | Use when anything REGISTRY.md lists has changed - a module, a skill, a gate, a pattern, a blueprint status - or when a gate reports REGISTRY.md stale. |
-| implement-code | dev-procedure | 5 | check_skill,check_gates,check_agents_md,verify_modules,generate_registry,check_cif_references,check_blueprint_format | Use when implementing code changes in this repo - the standard implementation procedure: read and question the request/blueprint, the before half of... |
+| implement-code | dev-procedure | 6 | check_skill,check_gates,check_agents_md,verify_modules,generate_registry,check_cif_references,check_blueprint_format,check_env_reads,check_config,generate_gitignore,check_gitignore | Use when implementing code changes in this repo - the standard implementation procedure: read and question the request/blueprint, the before half of... |
 | run-tests | dev-procedure | 2 | run_gate_tests | Use when a change's blueprint or the user request asked for tests, or the user asks to run tests directly. |
-| sancheck-impl | dev-procedure | 2 | review | Use on every change, before and after implementing - the sanity check. |
+| sancheck-impl | dev-procedure | 4 | review | Use on every change, before and after implementing - the sanity check. |
 | verify-fresh-reader | dev-procedure | 2 | review | Use ONLY when the user asks for it by name. |
 
 ## Gates
@@ -31,9 +32,12 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | check_agents_md | .agents/skills/dev-pattern/charter-format/scripts/check_agents_md.py | author-agents-md, charter-format, create-module, implement-code |
 | check_blueprint_format | .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py | author-blueprint, blueprint-format, implement-code |
 | check_cif_references | .agents/skills/dev-pattern/citation-format/scripts/check_cif_references.py | author-pattern, citation-format, implement-code |
-| check_env_reads | .agents/skills/dev-pattern/composition-root-shape/scripts/check_env_reads.py | composition-root-shape |
+| check_config | .agents/skills/dev-pattern/composition-root-shape/scripts/check_config.py | composition-root-shape, implement-code |
+| check_env_reads | .agents/skills/dev-pattern/composition-root-shape/scripts/check_env_reads.py | composition-root-shape, implement-code |
 | check_gates | .agents/skills/dev-pattern/skill-format/scripts/check_gates.py | author-pattern, implement-code, skill-format |
+| check_gitignore | .agents/skills/dev-pattern/gitignore-format/scripts/check_gitignore.py | generate-gitignore, gitignore-format, implement-code |
 | check_skill | .agents/skills/dev-pattern/skill-format/scripts/check_skill.py | author-pattern, author-skill, implement-code, skill-format |
+| generate_gitignore | .agents/skills/dev-procedure/generate-gitignore/scripts/generate_gitignore.py | generate-gitignore, implement-code |
 | generate_registry | .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py | author-pattern, create-module, generate-registry, implement-code |
 | review | (judgement - no script by design) | author-pattern, sancheck-impl, verify-fresh-reader |
 | run_gate_tests | .agents/skills/dev-procedure/run-tests/scripts/run_gate_tests.py | run-tests |
@@ -48,9 +52,10 @@ Pattern skills. Before solving anything that smells recurring, find the question
 | What does a correct blueprint folder look like, file by file? | blueprint-format | dev-pattern | `blueprints/**` | check_blueprint_format | Use when creating, editing or reviewing anything under blueprints/ - a new folder, a 00-VISION, 01-ARCHITECTURE or 90-STATUS file, a numbered topic... |
 | What does a correct charter look like, at the repository root and in a module? | charter-format | dev-pattern | `AGENTS.md, modules/**/AGENTS.md` | check_agents_md | Use when creating, editing or reviewing any AGENTS.md - the root constitution with its verbatim framework block and project part, or a module charter... |
 | How does an agent-facing file point at a rule, a file or a check so that the pointer fails loudly when its target changes? | citation-format | dev-pattern | `AGENTS.md, modules/**/AGENTS.md, .agents/skills/**, blueprints/**` | check_cif_references | Use when writing or reviewing a link, a law citation, a quote of the root charter or a skill name in any AGENTS.md, SKILL.md, skills references file... |
-| What does a correct composition root look like - the file that builds modules and hands each its state, settings and secrets? | composition-root-shape | dev-pattern | `modules/**` | check_env_reads | Use when wiring a module into a product, writing or reviewing a wire.py or any file marked adhd:composition-root, adding a value that differs between... |
+| What does a correct composition root look like - the file that builds modules and hands each its state, settings and secrets? | composition-root-shape | dev-pattern | `modules/**, project/config/**, .env.example` | check_env_reads, check_config | Use when wiring a module into a product, writing or reviewing a wire.py or any file marked adhd:composition-root, adding a value that differs between... |
+| Which files does git ignore, and where is each ignore rule written, so that no secret, runtime data or large download is ever committed? | gitignore-format | dev-pattern | `**/.gitignore` | check_gitignore | Use when adding, editing or reviewing any .gitignore - the root file with its framework block, or one inside a module, a module's playground folder... |
 | What does a correct module look like on disk and at its edges? | module-shape | dev-pattern | `modules/**` | verify_modules | Use when creating, editing, splitting, moving or reviewing anything under modules/ - a new m_ directory, an import between modules, a ports.py, an... |
-| What does a correct skill look like, for a procedure skill and for a pattern skill? | skill-format | dev-pattern | `.agents/skills/**` | check_skill, check_gates | Use when creating, editing, renaming or reviewing anything under .agents/skills/ - a SKILL.md, its frontmatter (name, description, metadata category,... |
+| What does a correct skill look like, for a procedure skill and for a pattern skill? | skill-format | dev-pattern | `.agents/skills/**, .githooks/pre-commit, .github/workflows/**` | check_skill, check_gates | Use when creating, editing, renaming or reviewing anything under .agents/skills/ - a SKILL.md, its frontmatter (name, description, metadata category,... |
 
 ## Blueprints
 

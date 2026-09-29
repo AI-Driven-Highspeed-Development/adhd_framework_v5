@@ -136,6 +136,22 @@ def mermaid_blocks(text: str) -> list[tuple[int, str]]:
     return out
 
 
+PLACEHOLDER_RE = re.compile(r"(?<![\w`])__[A-Z][^\n]*?__(?![\w`])")
+
+
+def leftover_placeholders(text: str) -> list[tuple[int, str]]:
+    """Template placeholders - double underscores around text opening with a
+    capital letter - left outside fenced code and inline code."""
+    out, fenced = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if not fenced:
+            out += [(n, m.group(0)) for m in PLACEHOLDER_RE.finditer(re.sub(r"`[^`]*`", "", line))]
+    return out
+
+
 def check_status_line(repo: Path, f: Path, violations: list[str]) -> None:
     rel = f.relative_to(repo)
     found = STATUS_ANY_RE.search(f.read_text(encoding="utf-8"))
@@ -306,6 +322,9 @@ def main(argv: list[str]) -> int:
         check_core_files(repo, folder, violations)
         for f in sorted(folder.glob("*.md")):
             check_assumes(repo, f, violations)
+            for n, ph in leftover_placeholders(f.read_text(encoding="utf-8")):
+                violations.append(f"FAIL placeholder {f.relative_to(repo)}:{n}: template placeholder "
+                                  f"{ph} left in - replace it with the real content")
             check_markers(repo, f, violations)
             check_diagrams(repo, f, violations)
             check_long_prose(repo, f, warnings)

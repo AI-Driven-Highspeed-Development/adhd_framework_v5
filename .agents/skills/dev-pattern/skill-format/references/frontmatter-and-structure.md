@@ -68,7 +68,28 @@ These four entries are the whole vocabulary; adding a fifth kind of top-level en
 
 A gate script lives in the `scripts/` of the pattern skill for the thing it checks, because a gate inspects a finished thing and never the steps that made it. A procedure skill's `scripts/` holds tools that do work, such as a generator; when the commit hook runs one, it runs it only in `--check` mode, comparing what the tool would write with what is committed. `check_gates` fails any other procedure script in the hook.
 
+## Gate scripts and the suite that runs them
+
+Every claim of done cites a gate's output, so every gate behaves the same way and a reader can trust any of them without reading its code:
+
+- **Standard library only.** A gate runs in a fresh clone before any environment is installed; it may import a file beside it in the same `scripts/` folder.
+- **One path argument, the repository root.** Called without it, the script prints its docstring and exits 2.
+- **Exit 0 when clean, 1 on violations.** One line per problem, `FAIL <label> <path>: <reason>` - the label naming the kind of finding may be left out by a gate with a single kind - with `:<line>` after the path when there is one, and a reason that says what to do. `WARN` lines report without failing. The last line is a summary with counts.
+- **`assets/fixtures/` is skipped** when walking the real repository and checked when the script is pointed at a fixture tree.
+- **The docstring names the pattern skill that owns the script**, so a reader holding the script can find the rules it enforces, and says what each `FAIL` label means.
+
+The commit hook `.githooks/pre-commit` is the suite: one line per script, each ending in `|| fail=1` so that every gate runs even after one fails, and one closing message saying green or failed. A CI workflow runs `bash .githooks/pre-commit` and the gate self-tests, and names no gate script itself, so the suite is listed in one place:
+
+```yaml
+      - name: gate suite
+        run: bash .githooks/pre-commit
+      - name: gate self-tests
+        run: python3 .agents/skills/dev-procedure/run-tests/scripts/run_gate_tests.py .
+```
+
 The skills tree has no charter of its own. Category meanings and tree conventions live in this contract and nowhere else, because a charter here would be a third kind of charter that no gate recognises - and the one that used to exist held orientation duplicating the root charter plus rules that belonged in this file.
+
+A template in `assets/` - a file meant to be copied and filled in, named `<target name>.tmpl` - opens with a comment saying where the copy goes and how to fill it, and marks each thing to fill with a placeholder: double underscores around text that opens with a capital letter. A short value is written `__MODULE_NAME__`; a passage of prose is written as guidance, `__One lead line saying what is wrong today.__`. Python's own double-underscore names are lower case, so they never read as placeholders. A file made from a template keeps no placeholder: `check_skill`, `check_agents_md` and `check_blueprint_format` fail one left outside fenced code and inline code in the files they read, which is why a skill may quote a template inside a code fence or name a placeholder in backticks.
 
 A gate's fixtures are committed under the owning skill's `assets/fixtures/`, because a fixture whose whole job is to be obviously wrong has to be readable and runnable by hand. A fixture that is itself a skill is stored as `SKILL.md.fixture` and renamed in a temporary copy at test time, because harnesses scan everything under `.agents/skills/` for `SKILL.md` and would offer a broken fixture to agents as a real skill. The exception is a fixture that would need a copy of the framework seed or of another gate's script: those are assembled in a temporary directory at test time, since a committed copy of the seed is precisely the drift this framework exists to prevent. Gates skip `assets/fixtures` when walking the real repo and check it when pointed at one directly, so a deliberately broken fixture cannot break the build it exists to test.
 

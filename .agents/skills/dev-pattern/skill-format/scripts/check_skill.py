@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""check_skill.py - structural validator for Agent Skills (house gate).
+"""check_skill.py - the gate of the skill-format pattern skill: structural
+validator for Agent Skills.
 
 Validates the subset of the open Agent Skills specification
 (https://agentskills.io/specification) that this repo uses, plus the house
@@ -35,6 +36,22 @@ MAX_NAME = 64
 MAX_DESC = 1024
 MAX_BODY_LINES = 500
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+
+
+PLACEHOLDER_RE = re.compile(r"(?<![\w`])__[A-Z][^\n]*?__(?![\w`])")
+
+
+def leftover_placeholders(text: str) -> list[tuple[int, str]]:
+    """Template placeholders - double underscores around text opening with a
+    capital letter - left outside fenced code and inline code."""
+    out, fenced = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if not fenced:
+            out += [(n, m.group(0)) for m in PLACEHOLDER_RE.finditer(re.sub(r"`[^`]*`", "", line))]
+    return out
 
 
 def bare_mentions(body: str, name: str) -> list[int]:
@@ -183,6 +200,8 @@ def check_skill_dir(skill_dir: Path, skills_root: Path | None, all_names: dict[s
             v.append(f"{md}: body missing '{section}' section")
     if len(body.splitlines()) > MAX_BODY_LINES:
         v.append(f"{md}: body exceeds {MAX_BODY_LINES} lines - move depth to references/")
+    for n, ph in leftover_placeholders(text):
+        v.append(f"{md}:{n}: template placeholder {ph} left in - replace it with the real content")
     return v
 
 

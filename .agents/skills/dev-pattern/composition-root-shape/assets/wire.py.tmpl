@@ -19,7 +19,7 @@ CONFIG = REPO / "project" / "config" / "__MODULE_PATH__.toml"
 
 # Env name -> toml key. A variable present in the environment wins.
 _OVERRIDES = {
-    "__ENV_NAME__": "__toml_key__",
+    "__ENV_NAME__": "__TOML_KEY__",
 }
 
 
@@ -36,7 +36,7 @@ def _settings() -> dict:
     for env_name, key in _OVERRIDES.items():
         if env_name in os.environ:
             cfg[key] = os.environ[env_name]
-    cfg["__int_key__"] = int(cfg["__int_key__"])
+    cfg["__INT_KEY__"] = int(cfg["__INT_KEY__"])
     return cfg
 
 

@@ -1,6 +1,9 @@
-.venv/
+# >>> adhd:gitignore v1 | framework managed - do not edit inside the markers; generate-gitignore rewrites this block
 .env
+project/state/
 __pycache__/
+# <<< adhd:gitignore
+
+.venv/
 *.pyc
 *.log
-project/state/

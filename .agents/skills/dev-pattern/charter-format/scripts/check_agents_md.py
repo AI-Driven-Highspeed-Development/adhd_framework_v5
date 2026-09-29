@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""check_agents_md.py - structural validator for AGENTS.md charters (house gate).
+"""check_agents_md.py - the gate of the charter-format pattern skill: structural
+validator for AGENTS.md charters.
 
 An AGENTS.md file is called a "charter" in this repo. Kind is inferred from
 path: repo-root AGENTS.md = root constitution; any AGENTS.md inside an m_
@@ -49,6 +50,22 @@ FRAMEWORK_BLOCK_RE = re.compile(
 SEED_REL = Path(".agents/skills/dev-pattern/charter-format/assets/framework-charter.md.tmpl")
 
 
+PLACEHOLDER_RE = re.compile(r"(?<![\w`])__[A-Z][^\n]*?__(?![\w`])")
+
+
+def leftover_placeholders(text: str) -> list[tuple[int, str]]:
+    """Template placeholders - double underscores around text opening with a
+    capital letter - left outside fenced code and inline code."""
+    out, fenced = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if not fenced:
+            out += [(n, m.group(0)) for m in PLACEHOLDER_RE.finditer(re.sub(r"`[^`]*`", "", line))]
+    return out
+
+
 def _seed_framework_text(repo: Path) -> str | None:
     """Framework block canonical text: the seed template minus its comment header."""
     seed = repo / SEED_REL
@@ -77,6 +94,8 @@ def check_charter(repo: Path, charter: Path, module_dirs: set[str]) -> tuple[str
     v: list[str] = []
     w: list[str] = []
     text = charter.read_text(encoding="utf-8")
+    for n, ph in leftover_placeholders(text):
+        v.append(f"{charter}:{n}: template placeholder {ph} left in - replace it with the real content")
     if FRONTMATTER_RE.match(text):
         v.append(f"{charter}: frontmatter not allowed in charters (prose only)")
     for sec in SECTIONS[layer]:

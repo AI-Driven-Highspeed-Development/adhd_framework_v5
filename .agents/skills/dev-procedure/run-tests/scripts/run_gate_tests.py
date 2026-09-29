@@ -21,6 +21,7 @@ Usage: python3 run_gate_tests.py <repo-root>
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,10 @@ MODULE_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/module-shape/assets/fixtures"
 BLUEPRINT_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/blueprint-format/assets/fixtures"
 ENV_PATTERN = f"{SKILLS_ROOT}/dev-pattern/composition-root-shape"
 CHECK_ENV = f"{ENV_PATTERN}/scripts/check_env_reads.py"
+CHECK_CONFIG = f"{ENV_PATTERN}/scripts/check_config.py"
+CHECK_IGNORE = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/scripts/check_gitignore.py"
+IGNORE_SEED = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/assets/framework-block.gitignore"
+GEN_IGNORE = f"{SKILLS_ROOT}/dev-procedure/generate-gitignore/scripts/generate_gitignore.py"
 GOOD_BLUEPRINT = ("# Fixture blueprint\n\nStatus: active\n\nAssumes: nothing.\n")
 
 
@@ -219,6 +224,20 @@ def case_reference_gate(repo: Path, results: list[str]) -> None:
             write(root, "blueprints/e/00-VISION.md", body)
             code, text = run(repo, CHECK_CIF, str(root))
             expect(f"check_cif_references/{name}", code, text, True, needle, results)
+    for name, body, needle in (
+        ("path-missing", "Excerpt from `modules/m_product/wire.py`:\n",
+         "FAIL path .agents/skills/dev-pattern/p/SKILL.md:1"),
+        ("path-exists", "Run `.agents/skills/dev-pattern/p/SKILL.md` by hand.\n", ""),
+        ("path-pattern", "State lives in `project/state/<module_path>/` and `modules/m_x/*.py`.\n", ""),
+        ("path-layout-dir", "Nothing under `project/config/` is ignored.\n", ""),
+        ("path-in-fence", "```\nmodules/m_product/wire.py\n`modules/m_product/x.py`\n```\n", ""),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, "AGENTS.md", charter)
+            write(root, f"{SKILLS_ROOT}/dev-pattern/p/SKILL.md", body)
+            code, text = run(repo, CHECK_CIF, str(root))
+            expect(f"check_cif_references/{name}", code, text, bool(needle), needle, results)
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "AGENTS.md", charter)
@@ -265,6 +284,31 @@ def case_root_gate(repo: Path, results: list[str]) -> None:
         code, text = run(repo, LINT_MODULES, str(root))
         expect("verify_modules/missing-root-section", code, text, True,
                "FAIL root: Part II has no Root names section", results)
+
+
+def case_project_gate(repo: Path, results: list[str]) -> None:
+    """project/ is a closed set whose state/ and playground/ mirror module paths."""
+    base = {"modules/m_a/code.py": "x = 1\n", "modules/m_a/m_b/code.py": "x = 1\n",
+            "project/config/m_a.toml": "# fixture\n", "project/share/fonts/f.txt": "x\n",
+            "project/state/m_a/m_b/db.txt": "x\n", "project/playground/m_a/output/o.txt": "x\n"}
+    for name, extra, want_fail, needle in (
+        ("clean", {}, False, ""),
+        ("layout", {"project/scratch/x.txt": "x\n"}, True, "FAIL project-layout project/scratch"),
+        ("playground-orphan", {"project/playground/m_gone/x.py": "x\n"}, True,
+         "FAIL project-mirror project/playground/m_gone"),
+        ("playground-child-orphan", {"project/playground/m_a/m_c/x.py": "x\n"}, True,
+         "FAIL project-mirror project/playground/m_a/m_c"),
+        ("playground-loose-file", {"project/playground/notes.md": "x\n"}, True,
+         "FAIL project-mirror project/playground/notes.md"),
+        ("state-orphan-warns", {"project/state/m_gone/db.txt": "x\n"}, False,
+         "WARN project-mirror project/state/m_gone"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for rel, body in {**base, **extra}.items():
+                write(root, rel, body)
+            code, text = run(repo, LINT_MODULES, str(root))
+            expect(f"verify_modules/project-{name}", code, text, want_fail, needle, results)
 
 
 def case_blueprint_gate(repo: Path, results: list[str]) -> None:
@@ -317,6 +361,83 @@ def case_unrun_gate(repo: Path, results: list[str]) -> None:
                    "FAIL gate-home" if want_fail else "", results)
 
 
+def case_leftover_placeholders(repo: Path, results: list[str]) -> None:
+    """A file made from a template with a placeholder still in it."""
+    pattern = ("---\nname: p\ndescription: >\n  How is it done? Use when doing it.\nmetadata:\n"
+               "  category: dev-pattern\n  version: \"1\"\n  gates: review\n  applies-to: \"x/**\"\n"
+               "---\n\n# P\n\n## When\n{when}\n\n## The way\nLike this.\n\n## Smells\n- none\n\n"
+               "## Related\nNone yet.\n\n## DONE means\n- no smells\n")
+    for name, when, needle in (
+        ("left-in", "__THE_SITUATION__", "template placeholder __THE_SITUATION__"),
+        ("prose-left-in", "__The situation, concrete.__", "template placeholder __The situation"),
+        ("inline-code-ok", "Fill every `__PLACEHOLDER__` in the copy.", ""),
+        ("dunder-ok", "Python writes __pycache__ folders.", ""),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, "dev-pattern/p/SKILL.md", pattern.format(when=when))
+            code, text = run(repo, CHECK_SKILL, str(root))
+            expect(f"check_skill/placeholder-{name}", code, text, bool(needle), needle, results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        tmpl = f"{SKILLS_ROOT}/dev-pattern/charter-format/assets/module.md.tmpl"
+        write(root, "modules/m_a/AGENTS.md", (repo / tmpl).read_text(encoding="utf-8"))
+        code, text = run(repo, CHECK_AGENTS, str(root))
+        expect("check_agents_md/placeholder-left-in", code, text, True,
+               "template placeholder __MODULE_NAME__", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        tmpl = f"{SKILLS_ROOT}/dev-pattern/blueprint-format/assets/templates"
+        for name in ("00-VISION.md", "01-ARCHITECTURE.md", "90-STATUS.md"):
+            write(root, f"blueprints/e/{name}", (repo / tmpl / f"{name}.tmpl").read_text(encoding="utf-8"))
+        code, text = run(repo, CHECK_BLUEPRINTS, str(root))
+        expect("check_blueprint_format/placeholder-left-in", code, text, True,
+               "FAIL placeholder blueprints/e/00-VISION.md", results)
+
+
+def case_suite_shape(repo: Path, results: list[str]) -> None:
+    """The hook keeps going after a failure, CI runs the hook instead of
+    listing gates, and suite scripts use only the standard library."""
+    gate = f"{SKILLS_ROOT}/dev-pattern/x/scripts/check_x.py"
+    line = f"python3 {gate} . || fail=1"
+    doc = '"""check_x.py - the gate of the x pattern skill."""\n'
+    for name, hook, workflow, script, needle in (
+        ("clean", line, "run: bash .githooks/pre-commit\n", doc + "import json\n", ""),
+        ("hook-line", f"python3 {gate} .", "", doc, "FAIL hook-line .githooks/pre-commit:2"),
+        ("workflow-names-gate", line, f"run: python3 {gate} .\n", doc,
+         "FAIL workflow .github/workflows/gates.yml:1"),
+        ("non-stdlib-import", line, "", doc + "import yaml\n", f"FAIL stdlib {gate}:2: imports yaml"),
+        ("sibling-import", line, "", doc + "import helper\n", ""),
+        ("docstring-no-owner", line, "", '"""A checker."""\n', f"FAIL docstring {gate}"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, ".githooks/pre-commit", f"#!/usr/bin/env bash\n{hook}\n")
+            write(root, gate, script)
+            write(root, f"{SKILLS_ROOT}/dev-pattern/x/scripts/helper.py", "X = 1\n")
+            if workflow:
+                write(root, ".github/workflows/gates.yml", workflow)
+            code, text = run(repo, CHECK_GATES, str(root))
+            expect(f"check_gates/{name}", code, text, bool(needle), needle, results)
+
+
+def case_gate_contract(repo: Path, results: list[str]) -> None:
+    """Every script the suite runs prints its usage and exits 2 when called
+    without its path argument."""
+    suite = (repo / ".githooks/pre-commit").read_text(encoding="utf-8")
+    for wf in sorted((repo / ".github/workflows").glob("*.y*ml")):
+        suite += wf.read_text(encoding="utf-8")
+    scripts = sorted(set(re.findall(r"\.agents/skills/\S+/scripts/\S+\.py", suite)))
+    if not scripts:
+        results.append("FAIL gate-test contract: found no suite scripts to test")
+    for script in scripts:
+        code, text = run(repo, script)
+        if code != 2 or not text.strip():
+            results.append(f"FAIL gate-test contract/{script}: with no argument it exited {code} "
+                           f"and printed {len(text.strip())} character(s); a gate prints its "
+                           f"docstring and exits 2")
+
+
 def case_env_read_gate(repo: Path, results: list[str]) -> None:
     code, text = run(repo, CHECK_ENV, str(repo / ENV_PATTERN / "assets/fixtures/illegal"))
     expect("check_env_reads/getenv-outside-root", code, text, True,
@@ -329,6 +450,106 @@ def case_env_read_gate(repo: Path, results: list[str]) -> None:
     expect("check_env_reads/real-tree-clean", code, text, False, "", results)
 
 
+def case_config_gate(repo: Path, results: list[str]) -> None:
+    root_py = ('# adhd:composition-root\nimport os\n_OVERRIDES = {"MODEL_NAME": "model_name"}\n\n'
+               'def _secret(name):\n    return os.environ.get(name, "")\n\n'
+               'KEY = _secret("API_KEY")\nDEBUG = "DEBUG" in os.environ\n')
+    good_cfg = "# Config for m_a. No secrets.\n\n# Model name sent to the server.\nmodel_name = \"x\"\n"
+    good_env = ("# Key for the model server.\nAPI_KEY=\n\n# Optional overrides.\n"
+                "# MODEL_NAME=x\n# DEBUG=1\n")
+    for name, cfg, env, needle in (
+        ("clean", good_cfg, good_env, ""),
+        ("no-header", "model_name = \"x\"\n", good_env, "FAIL config-header"),
+        ("table", good_cfg + "\n# A table.\n[server]\nport = 1\n", good_env, "FAIL config-flat"),
+        ("uncommented-key", good_cfg + "\nport = 1\n", good_env,
+         "FAIL config-comment project/config/m_a.toml:6"),
+        ("secret-key", good_cfg + "# The key.\napi_token = \"t\"\n", good_env, "FAIL config-secret"),
+        ("bad-toml", "# Config.\nmodel_name = \n", good_env, "FAIL config-parse"),
+        ("env-missing", good_cfg, "# Key for the model server.\nAPI_KEY=\n",
+         "FAIL env-missing .env.example: modules/m_a/wire.py reads DEBUG"),
+        ("env-helper-read", good_cfg, "# Optional overrides.\n# MODEL_NAME=x\n# DEBUG=1\n",
+         "reads API_KEY"),
+        ("env-real-secret", good_cfg, good_env.replace("API_KEY=", "API_KEY=sk-live-123"),
+         "FAIL env-secret .env.example:2"),
+        ("env-uncommented", good_cfg, "API_KEY=\n# MODEL_NAME=x\n# DEBUG=1\n",
+         "FAIL env-comment .env.example:1"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, "modules/m_a/wire.py", root_py)
+            write(root, "project/config/m_a.toml", cfg)
+            write(root, ".env.example", env)
+            code, text = run(repo, CHECK_CONFIG, str(root))
+            expect(f"check_config/{name}", code, text, bool(needle), needle, results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "modules/m_a/code.py", "x = 1\n")
+        write(root, "project/config/m_gone.toml", good_cfg)
+        code, text = run(repo, CHECK_CONFIG, str(root))
+        expect("check_config/orphan-config", code, text, True,
+               "FAIL config-name project/config/m_gone.toml", results)
+    code, text = run(repo, CHECK_CONFIG, str(repo))
+    expect("check_config/real-repo-clean", code, text, False, "", results)
+
+
+def git_repo(root: Path, seed: str, extra: str = "") -> None:
+    """A temp git work tree whose root .gitignore is the seed block plus extra lines."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    write(root, IGNORE_SEED, seed)
+    write(root, ".gitignore", seed + ("\n" + extra if extra else ""))
+
+
+def case_gitignore_gate(repo: Path, results: list[str]) -> None:
+    seed = (repo / IGNORE_SEED).read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        git_repo(root, seed)
+        write(root, ".gitignore", ".env\n*.log\n")
+        code, text = run(repo, GEN_IGNORE, str(root), "--check")
+        expect("generate_gitignore/missing-block", code, text, True, "FAIL stale", results)
+        code, text = run(repo, GEN_IGNORE, str(root), "--write")
+        expect("generate_gitignore/drops-repeated-entry", code, text, False,
+               "dropped '.env'", results)
+        written = (root / ".gitignore").read_text(encoding="utf-8")
+        if not written.startswith(seed) or "*.log" not in written:
+            results.append("FAIL gate-test generate_gitignore/write: the block is not at the top, "
+                           "or a project entry was lost")
+        code, text = run(repo, GEN_IGNORE, str(root), "--check")
+        expect("generate_gitignore/fresh", code, text, False, "", results)
+        write(root, ".gitignore", written + "# <<< adhd:gitignore\n")
+        code, text = run(repo, GEN_IGNORE, str(root), "--write")
+        expect("generate_gitignore/broken-markers", code, text, True, "FAIL markers", results)
+    for name, extra, files, needle in (
+        ("clean", "*.log\n", {"project/share/models/.gitignore": "*\n!.gitignore\n",
+                              "modules/m_a/.gitignore": "build/\n",
+                              "project/playground/m_a/.gitignore": "output/\n"}, ""),
+        ("unignored-secret", "!.env\n", {}, "FAIL required .env"),
+        ("config-ignored", "project/config/\n", {}, "FAIL config-ignored project/config/"),
+        ("root-rule", "modules/m_a/build/\n", {}, "FAIL root-rule .gitignore:7"),
+        ("placement", "", {"blueprints/.gitignore": "x\n"}, "FAIL placement blueprints/.gitignore"),
+        ("escape", "", {"modules/m_a/.gitignore": "../m_b/cache/\n"},
+         "FAIL escape modules/m_a/.gitignore:1"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            git_repo(root, seed, extra)
+            for rel, body in files.items():
+                write(root, rel, body)
+            code, text = run(repo, CHECK_IGNORE, str(root))
+            expect(f"check_gitignore/{name}", code, text, bool(needle), needle, results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        git_repo(root, seed)
+        write(root, "notes.log", "x\n")
+        subprocess.run(["git", "-C", str(root), "add", "notes.log"], check=True)
+        write(root, ".gitignore", seed + "\n*.log\n")
+        code, text = run(repo, CHECK_IGNORE, str(root))
+        expect("check_gitignore/tracked-ignored", code, text, True,
+               "FAIL tracked-ignored notes.log", results)
+    code, text = run(repo, CHECK_IGNORE, str(repo))
+    expect("check_gitignore/real-repo-clean", code, text, False, "", results)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -336,8 +557,11 @@ def main(argv: list[str]) -> int:
     repo = Path(argv[1]).resolve()
     results: list[str] = []
     cases = (case_skills_gate, case_module_gate, case_skill_module_imports, case_charter_gate,
-             case_registry_gate, case_reference_gate, case_root_gate, case_blueprint_gate,
-             case_unrun_gate, case_env_read_gate)
+             case_registry_gate, case_reference_gate, case_root_gate, case_project_gate,
+             case_blueprint_gate,
+             case_unrun_gate, case_suite_shape, case_gate_contract, case_leftover_placeholders,
+             case_env_read_gate,
+             case_config_gate, case_gitignore_gate)
     for fn in cases:
         fn(repo, results)
     for line in results:

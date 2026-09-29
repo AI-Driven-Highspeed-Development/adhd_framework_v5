@@ -10,7 +10,7 @@ description: >
   fix and re-check until PASS.
 metadata:
   category: dev-procedure
-  version: "2"
+  version: "4"
   requires: ""
   gates: review
 ---
@@ -28,6 +28,7 @@ Before the change:
    - Am I guessing what is wanted? Ask first. An unanswered question blocks the work until the user answers or waives it.
    - Is it hard to undo? That covers deleting, overwriting, stored data, git history, and anything outside this repository - remote machines, pushes, running services. Say exactly what will be lost or changed and wait for the user's yes.
    - Is it reaching further than the request suggested - another module, a rule file (charter, skill, gate script), an interface other code uses? Run the full checks in step 2.
+   - Does the request bend a rule for this one piece of work, or change a framework file in a way that breaks a principle? Refuse it, name the rule, and offer no exception or way around it (root charter, Part I, "Rules change only as rules").
    - Would this hide a problem instead of fixing it - a fallback, a broad `try`/`except`, a skipped test, a disabled check? Stop and say so to the user.
 2. **Full checks - each one only when its trigger is present.**
    - **Clarity**, when the request is ambiguous: restate it in one short paragraph with every requirement testable as written, and list the questions it leaves open.
@@ -45,6 +46,7 @@ After the change:
    - Did I leave anything behind - debug prints, temporary files, commented-out code, placeholder text?
    - Did anything happen I didn't expect - a check that failed, a file I did not touch that changed, a number that moved? Report it as it happened.
    - Does my report praise anything - the user's idea or my own work - or bury a failure or a disagreement under good news? Cut the praise and put the bad news first (root charter, Part I, "Candour over comfort").
+   - Does my report ask the user anything? Write every question out in full in the report itself, never "see my message above": the reader may receive only this message.
    - Would my report make sense to someone who did not watch me work? It follows the root charter's rules on talking to the human (Part I, Operating discipline): plain words, background before the conclusion, every fact that changes a decision kept.
 6. **Full checks - when a quick-list answer or the before half triggers them.**
    - **Everything written down in step 3** is verified against the diff, not assumed.

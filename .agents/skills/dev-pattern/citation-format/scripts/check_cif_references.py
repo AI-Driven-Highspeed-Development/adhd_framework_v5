@@ -17,6 +17,13 @@ has gone stale:
    decided question in its blueprint and then moves it into the rule that
    enforces it; a standing store of past answers is the reinvention this
    check exists to block, and a leftover id points at nothing.
+5. A repository path written in backticks in a skill (SKILL.md or
+   references/*.md) that does not exist: one starting modules/, project/,
+   blueprints/, .agents/, .githooks/ or .github/, outside fenced code, with
+   no placeholder in it (<, >, *, {, $, __, ...). The bare layout folders
+   the charter draws, such as project/state/, are not checked, since a
+   fresh clone may not have them yet. Skills are copied into every project,
+   so a path only one project has breaks in all the others.
 
 Excluded by constitution: README.md (human ad-hoc file) and REGISTRY.md
 (generated - freshness is generate_registry's job). Contracts shared with all
@@ -39,6 +46,11 @@ QUOTE_AFTER_RE = re.compile(ATTRIB + r"[^\"\n]{0,120}?\"([^\"\n]{16,})\"", re.I)
 QUOTE_BEFORE_RE = re.compile(r"\"([^\"\n]{16,})\"[^\"\n]{0,120}?" + ATTRIB, re.I)
 DECISION_CITE_RE = re.compile(r"\bdecisions/D(\d+)\b")
 SKILLS_ROOT = ".agents/skills"
+PATH_ROOTS = ("modules/", "project/", "blueprints/", ".agents/", ".githooks/", ".github/")
+LAYOUT_DIRS = {"modules/", "project/", "project/config/", "project/state/", "project/share/",
+               "project/playground/", "blueprints/", ".agents/skills/", ".githooks/",
+               ".github/workflows/"}
+PLACEHOLDER_IN_PATH = re.compile(r"[\s<>*{}$]|__|\.\.\.")
 
 
 def agent_files(repo: Path) -> list[Path]:
@@ -92,6 +104,28 @@ def check_laws(repo: Path, f: Path, charter: str, n_laws: int, violations: list[
                                   f"verbatim excerpt of it")
 
 
+def check_code_paths(repo: Path, f: Path, violations: list[str]) -> None:
+    rel = f.relative_to(repo).as_posix()
+    if not rel.startswith(SKILLS_ROOT + "/"):
+        return
+    fenced = False
+    for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        for span in re.findall(r"`([^`]+)`", line):
+            if not span.startswith(PATH_ROOTS) or PLACEHOLDER_IN_PATH.search(span) \
+                    or span in LAYOUT_DIRS:
+                continue
+            if not (repo / span).exists():
+                violations.append(f"FAIL path {rel}:{n}: `{span}` does not exist - a skill is "
+                                  f"copied into every project, so it names only paths the "
+                                  f"framework ships, or writes a pattern such as "
+                                  f"modules/<module_path>/")
+
+
 def check_decision_cites(repo: Path, f: Path, violations: list[str]) -> None:
     for num in sorted(set(DECISION_CITE_RE.findall(f.read_text(encoding="utf-8"))), key=int):
         violations.append(f"FAIL decision-store {f.relative_to(repo)}: cites decisions/D{num}, but "
@@ -118,6 +152,7 @@ def main(argv: list[str]) -> int:
         check_links(repo, f, violations)
         check_laws(repo, f, charter, n_laws, violations)
         check_decision_cites(repo, f, violations)
+        check_code_paths(repo, f, violations)
     check_no_decision_store(repo, violations)
     for line in violations:
         print(line)

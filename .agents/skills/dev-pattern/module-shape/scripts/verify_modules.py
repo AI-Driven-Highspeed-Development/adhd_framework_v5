@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""verify_modules.py - the gate for the module tree.
+"""verify_modules.py - the gate of the module-shape pattern skill, for the module tree.
 
 One job: is the module tree legal. The registry generator is a separate skill
 (generate-registry) and consumes --emit-facts from here, so "what counts as a
@@ -19,6 +19,10 @@ Checks:
   from its own internal/ - not its children, not its parent, not an assembler.
 - loose files (module law 6): no file sits directly under modules/, since a
   folder that groups modules holds no code.
+- project/: its top level holds only config/, share/, state/ and playground/,
+  and each folder under state/ and playground/ mirrors a module that exists.
+  A stray playground folder fails; a stray state folder warns, since it is
+  runtime data on this machine and deleting it is the user's decision.
 - repository root: when a root AGENTS.md exists, every name at the top of the
   repo is a framework name, gitignored, or declared in Part II "Root names".
   The check compares names and does not open the files. Fixture trees with no
@@ -60,6 +64,7 @@ FRAMEWORK_ROOT = frozenset({
 # does not have to be declared. Inside a repo, gitignore is the authority.
 UNTRACKED_NOISE = frozenset({".git", ".venv", "__pycache__", ".env"})
 KIND_WORDS = frozenset({"entry", "tool"})
+PROJECT_AREAS = frozenset({"config", "share", "state", "playground"})
 
 
 def code_lines(path: Path):
@@ -349,6 +354,58 @@ def lint_root(repo: Path) -> list[str]:
     return violations
 
 
+def _mirror(repo: Path, area: str, rel: tuple[str, ...], out: list[tuple[str, str]]) -> None:
+    """Folders named for modules under project/<area>/ must name modules that
+    exist. The first level always names a module; below it only m_ folders do,
+    and everything else is the module's own content."""
+    here = repo / "project" / area / Path(*rel) if rel else repo / "project" / area
+    for child in sorted(here.iterdir(), key=lambda p: p.name):
+        if child.name.startswith("."):
+            continue
+        shown = child.relative_to(repo).as_posix()
+        if not rel and child.is_file():
+            out.append((shown, "a file directly under project/" + area + "/ belongs to no module; "
+                        "put it in the folder of the module it serves"))
+            continue
+        if not child.is_dir() or (rel and not child.name.startswith("m_")):
+            continue
+        chain = rel + (child.name,)
+        if (repo / "modules" / Path(*chain)).is_dir():
+            _mirror(repo, area, chain, out)
+        else:
+            out.append((shown, f"mirrors modules/{'/'.join(chain)}, which does not exist - the "
+                        f"module was renamed or deleted, or the folder was misnamed"))
+
+
+def lint_project(repo: Path) -> list[str]:
+    """project/ is a closed set, and state/ and playground/ mirror module paths.
+    A stray playground folder is tracked content and fails; a stray state folder
+    is runtime data on this machine only, so it warns and is never touched."""
+    proj = repo / "project"
+    if not proj.is_dir():
+        return []
+    v: list[str] = []
+    for child in sorted(proj.iterdir(), key=lambda p: p.name):
+        if child.name.startswith("."):
+            continue
+        if child.name not in PROJECT_AREAS:
+            v.append(f"FAIL project-layout project/{child.name}: the top of project/ holds only "
+                     f"config/, share/, state/ and playground/; a new category needs a charter "
+                     f"amendment")
+    for area in ("playground", "state"):
+        if not (proj / area).is_dir():
+            continue
+        found: list[tuple[str, str]] = []
+        _mirror(repo, area, (), found)
+        for shown, reason in found:
+            if area == "state":
+                print(f"WARN project-mirror {shown}: {reason}. It is runtime data, so this gate "
+                      f"only reports it; deleting it is the user's decision")
+            else:
+                v.append(f"FAIL project-mirror {shown}: {reason}")
+    return v
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__)
@@ -360,7 +417,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"modules": [{"path": p, "charter": c, "note": n} for p, c, n in rows]}))
         return 0
     violations = (lint_two_worlds(repo) + lint_import_graph(repo) + lint_loose_files(repo)
-                  + lint_root(repo))
+                  + lint_root(repo) + lint_project(repo))
     _, mod_v = module_rows(repo, warn=True)
     violations += mod_v
     for line in violations:
