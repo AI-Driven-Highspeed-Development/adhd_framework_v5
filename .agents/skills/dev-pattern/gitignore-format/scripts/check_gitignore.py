@@ -46,11 +46,25 @@ def ignored(repo: Path, paths: list[str]) -> set[str]:
     return {ln for ln in out.stdout.splitlines() if ln}
 
 
+MODULE_PREFIXES = ("m_", "x_", "b_", "l_", "c_")
+GROUPS = ("_libraries", "_contracts")
+
+
+def module_folder(parts: tuple[str, ...]) -> bool:
+    """A module's own folder, given relative to modules/: every part a module
+    name, or a library or contract under its grouping."""
+    if parts and parts[0] in GROUPS:
+        parts = parts[1:]
+        if len(parts) != 1:
+            return False
+    return bool(parts) and all(p.startswith(MODULE_PREFIXES) for p in parts)
+
+
 def placement_ok(folder: tuple[str, ...]) -> bool:
     if len(folder) >= 2 and folder[0] == "modules":
-        return all(p.startswith("m_") for p in folder[1:])
+        return module_folder(folder[1:])
     if len(folder) >= 3 and folder[:2] == ("project", "playground"):
-        return all(p.startswith("m_") for p in folder[2:])
+        return module_folder(folder[2:])
     return len(folder) == 3 and folder[:2] == ("project", "share")
 
 

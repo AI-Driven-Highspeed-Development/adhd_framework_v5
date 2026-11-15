@@ -6,8 +6,7 @@ Walks `blueprints/` and fails when a blueprint breaks the format contract at
 
 1. Status lines: one bare lifecycle word from draft|active|built|
    superseded|abandoned, no trailing prose. The registry projects these
-   lines verbatim, so this is the one rule that applies retroactively to
-   legacy blueprint folders too (contract, "Legacy blueprint folders").
+   lines verbatim.
 2. File slots: every file is `00-VISION.md`, `01-ARCHITECTURE.md`,
    `90-STATUS.md`, or a lowercase-hyphen topic spec numbered 10 to 79.
    Every other name is illegal rather than reserved, which is what stops
@@ -41,9 +40,8 @@ A decided question is blueprint content, held in a decision section until its
 rule reaches the charter, skill or pattern that enforces it. There is no
 store of past decisions to cite, so nothing here resolves a `D<n>` id.
 
-Checks 2-5 apply only to blueprint folders that opted into the full format,
-which is declared by having a 90-STATUS.md; folders without one are the
-dated design records the contract's "Legacy blueprint folders" section exempts.
+Every folder under blueprints/ is held to all of the above. A folder that
+is missing a required file fails; there is no older shape the gate skips.
 
 Usage: python3 check_blueprint_format.py <repo-root>
 """
@@ -69,7 +67,6 @@ MERMAID_LABEL_RE = re.compile(r"\"[^\"]*\"|\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|\|[^|]
 MERMAID_TOKEN_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 ASSUMES_HEAD_LINES = 12
 CORE_FILES = ("00-VISION.md", "01-ARCHITECTURE.md", "90-STATUS.md")
-FULL_FORMAT_MARKER = "90-STATUS.md"
 SPEC_RE = re.compile(r"^([1-7]\d)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 MARKER_HINT = " ".join(MARKERS)
 # A "paragraph" for the long-prose warnings: a line that is none of the
@@ -100,15 +97,6 @@ def blueprint_dirs(repo: Path) -> list[Path]:
 def blueprint_files(repo: Path) -> list[Path]:
     blueprints = repo / "blueprints"
     return sorted(blueprints.rglob("*.md")) if blueprints.is_dir() else []
-
-
-def is_legacy(folder: Path) -> bool:
-    """A blueprint folder opts into the full format by having a 90-STATUS.md;
-    without one it is a pre-contract design record and only the status rule
-    binds. The signal has to be a name no legacy folder could already own,
-    which is why it is not 00-VISION.md - see the contract, "Legacy blueprint
-    folders"."""
-    return not (folder / FULL_FORMAT_MARKER).is_file()
 
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
@@ -312,12 +300,9 @@ def main(argv: list[str]) -> int:
     warnings: list[str] = []
     files = blueprint_files(repo)
     folders = blueprint_dirs(repo)
-    legacy = [e for e in folders if is_legacy(e)]
     for f in files:
         check_status_line(repo, f, violations)
     for folder in folders:
-        if folder in legacy:
-            continue
         check_slots(repo, folder, violations)
         check_core_files(repo, folder, violations)
         for f in sorted(folder.glob("*.md")):
@@ -332,9 +317,8 @@ def main(argv: list[str]) -> int:
             check_tree_width(repo, f, warnings)
     for line in warnings + violations:
         print(line)
-    print(f"check_blueprint_format: scanned {len(files)} blueprint file(s) across {len(folders)} blueprint folder(s) "
-          f"({len(legacy)} legacy, status line only), {len(violations)} violation(s), "
-          f"{len(warnings)} warning(s)")
+    print(f"check_blueprint_format: scanned {len(files)} blueprint file(s) across {len(folders)} blueprint folder(s), "
+          f"{len(violations)} violation(s), {len(warnings)} warning(s)")
     return 1 if violations else 0
 
 

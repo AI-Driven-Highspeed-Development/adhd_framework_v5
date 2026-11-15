@@ -1,0 +1,9 @@
+# fixture: planted violations - path key, bare name, string version
+[[module]]
+name    = "office"
+says    = "edits office files; changes are drafts until accepted"
+from    = "https://github.com/acme/acme-things/releases"
+version = "seven"
+stamp   = "v36"
+key     = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+path    = "modules/m_acme/m_office"

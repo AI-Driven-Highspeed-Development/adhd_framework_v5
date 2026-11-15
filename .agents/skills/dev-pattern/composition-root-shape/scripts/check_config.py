@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """check_config.py - the gate of the composition-root-shape pattern skill for
-the files a composition root reads: instance config and .env.example.
+the files an entry reads: instance config and .env.example.
 
 Instance config, every file under <repo>/project/config/:
-- config-name: the file is <module_path>.toml for a module that exists
-  (dotfiles and README.md are left alone);
+- config-name: the file is <module_path>.toml for a module that exists, or
+  _entries/e_<name>.toml for an entry that exists (dotfiles and README.md are
+  left alone);
 - config-parse: it is valid TOML;
 - config-header: its first line is a comment;
 - config-flat: it has no tables - keys sit at the top level;
@@ -17,7 +18,7 @@ Instance config, every file under <repo>/project/config/:
 - env-comment: every group of NAME= lines has a comment line directly above;
 - env-secret: a secret-looking name has an empty or placeholder value
   (<...>, or a value containing replace-me);
-- env-missing: every environment name a composition root reads appears,
+- env-missing: every environment name an entry reads appears,
   as NAME= or, for an optional override, commented out as '# NAME='.
   A name counts as read when it is a string literal passed to os.environ.get,
   os.getenv, os.environ[...] or 'in os.environ'; a key of a dict literal whose
@@ -39,7 +40,6 @@ import sys
 import tomllib
 from pathlib import Path
 
-ROOT_MARK = re.compile(r"^#\s*adhd:composition-root\b", re.M)
 KEY_LINE = re.compile(r"^\s*[A-Za-z0-9_\-\"']+\s*=")
 ENV_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 ENV_COMMENTED = re.compile(r"^#\s*([A-Z_][A-Z0-9_]*)=")
@@ -79,9 +79,12 @@ def check_instance_config(repo: Path, v: list[str]) -> int:
         if f.name.startswith(".") or f.name == "README.md":
             continue
         module = f.relative_to(cfg_dir).with_suffix("")
-        if f.suffix != ".toml" or not (repo / "modules" / module).is_dir():
+        exists = (repo / "modules" / module).is_dir() or (
+            module.parts[0] == "_entries" and len(module.parts) == 2
+            and (repo / "modules" / module).with_suffix(".py").is_file())
+        if f.suffix != ".toml" or not exists:
             v.append(f"FAIL config-name {rel}: instance config is project/config/<module_path>.toml "
-                     f"for a module that exists, and modules/{module.as_posix()} is not one")
+                     f"for a module or entry that exists, and modules/{module.as_posix()} is neither")
             continue
         text = f.read_text(encoding="utf-8")
         try:
@@ -96,10 +99,10 @@ def check_instance_config(repo: Path, v: list[str]) -> int:
         for key, value in data.items():
             if isinstance(value, dict):
                 v.append(f"FAIL config-flat {rel}: '{key}' is a table - keys sit at the top level, "
-                         f"so each is one value the composition root hands over")
+                         f"so each is one value the entry hands over")
             if secret_like(key):
                 v.append(f"FAIL config-secret {rel}: key '{key}' names a secret - this file is "
-                         f"committed; put the value in .env and have the composition root read it")
+                         f"committed; put the value in .env and have the entry read it")
         for n in uncommented_groups(lines, lambda ln: bool(KEY_LINE.match(ln))):
             v.append(f"FAIL config-comment {rel}:{n}: no comment line directly above this group "
                      f"of keys - say what each value is for")
@@ -152,14 +155,12 @@ def env_names_read(tree: ast.AST) -> set[str]:
 
 def check_env_example(repo: Path, walking_fixture: bool, v: list[str]) -> None:
     read: dict[str, str] = {}
-    mods = repo / "modules"
-    for py in sorted(mods.rglob("*.py")) if mods.is_dir() else []:
+    entries = repo / "modules" / "_entries"
+    for py in sorted(entries.glob("e_*.py")) if entries.is_dir() else []:
         rel = py.relative_to(repo).as_posix()
         if not walking_fixture and "assets/fixtures" in rel:
             continue
         text = py.read_text(encoding="utf-8")
-        if not ROOT_MARK.search(text):
-            continue
         try:
             tree = ast.parse(text)
         except SyntaxError:

@@ -1,1 +1,1 @@
-from modules.m_agent.internal.secret import key
+from modules.m_agent.internal.secret import KEY

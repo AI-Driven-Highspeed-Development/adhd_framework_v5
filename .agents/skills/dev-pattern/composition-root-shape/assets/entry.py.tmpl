@@ -1,9 +1,9 @@
-# adhd:composition-root
-"""Wires __MODULE__ and starts it. The only file in the module that reads the
-environment or the instance config; everything else receives values as
-arguments.
+"""Starts __WHAT_IT_STARTS__. Reads the environment and the instance config; the modules it
+builds receive every value as an argument.
 
-Copy to modules/<module path>/wire.py and replace every __PLACEHOLDER__.
+  uv run python modules/_entries/__ENTRY_NAME__.py
+
+Copy to modules/_entries/e_<name>.py and replace every __PLACEHOLDER__.
 """
 
 from __future__ import annotations
@@ -13,9 +13,11 @@ import sys
 import tomllib
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[__DEPTH_TO_REPO_ROOT__]
+REPO = Path(__file__).resolve().parents[2]
 STATE = REPO / "project" / "state" / "__MODULE_PATH__"
 CONFIG = REPO / "project" / "config" / "__MODULE_PATH__.toml"
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
 # Env name -> toml key. A variable present in the environment wins.
 _OVERRIDES = {
@@ -50,7 +52,7 @@ def _secret(name: str) -> str:
 def main(argv: list[str]) -> None:
     _load_env()
     cfg = _settings()
-    from __PACKAGE_NAME__ import build  # the module's own entry, which never reads os.environ
+    from modules.__BINDING_OR_MODULE__ import build  # reads no environment and no config itself
 
     build(state_dir=STATE, api_key=_secret("__SECRET_ENV_NAME__"), **cfg).run()
 

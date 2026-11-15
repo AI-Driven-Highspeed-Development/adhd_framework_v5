@@ -8,7 +8,7 @@ description: >
   second file.
 metadata:
   category: dev-pattern
-  version: "2"
+  version: "3"
   requires: ""
   gates: check_cif_references
   applies-to: "AGENTS.md, modules/**/AGENTS.md, .agents/skills/**, blueprints/**"
@@ -23,15 +23,15 @@ Any sentence in a charter, a skill, a skills references file or a blueprint that
 Point by an ID that does not change when wording does, and link it where a link is possible. Real lines from this repo:
 
 ```markdown
-Law 5 asks: "can the parent run degraded-but-sane without it?"
+Neither imports the other (module law 8): either a binding joins them, or one becomes the other's parent.
 The laws themselves are stated once in the [root charter](../../../../AGENTS.md), Part I, section The module system.
 Its shape is [composition-root-shape](../composition-root-shape/).
 ```
 
-- **A law** is cited by its number - "law 4", "module law 4" - and a reminder of its wording is an exact quote of the charter in quotation marks, beside the attribution.
+- **A law** is cited by its number - "law 8", "module law 8" - and a reminder of its wording is an exact quote of the charter in quotation marks, beside the attribution. A retired law keeps its number in the charter and is never cited from a charter or a skill; cite the law that replaced it.
 - **A charter rule** is cited by its section name in the root charter, with an exact quote when the words matter.
 - **A file** is a relative markdown link to it.
-- **A path in backticks inside a skill** names a file or folder the framework ships, or is written as a pattern such as `modules/<module_path>/wire.py`. Every project gets a copy of the skills, so a path only one project has breaks in all the others.
+- **A path in backticks inside a skill** names a file or folder the framework ships, or is written as a pattern such as `modules/_entries/e_<name>.py`. Every project gets a copy of the skills, so a path only one project has breaks in all the others.
 - **A skill** is cited by its name; a pattern skill's name is also listed in `requires` or linked, as skill-format's contract requires.
 - **A gate** a skill relies on is named in its `metadata.gates` by the script's file stem; what that name must resolve to is skill-format's contract, checked there.
 - **No permanent store of past decisions.** A decided question lives in its blueprint until its rule lands, then in the rule; nothing cites a `decisions/` entry.
@@ -41,7 +41,7 @@ Its shape is [composition-root-shape](../composition-root-shape/).
 Caught by `check_cif_references`, each as a FAIL line naming the file:
 
 - `link` - a relative link whose target does not exist. Update the link to where the file went, or restore the file; never delete the link to silence the gate.
-- `law-cite` - a law number past the number of laws the charter numbers. Law numbers are permanent once assigned.
+- `law-cite` - a law number past the number of laws the charter numbers, or, outside blueprints, a law the charter marks retired. Law numbers are permanent once assigned.
 - `charter-quote` - quoted text attributed to the charter that is not a verbatim excerpt of it. The charter's wording changed and this file quoted the old text: update the quote in the change that changed the wording.
 - `decision-store` - a `decisions/` directory, or a citation into one.
 - `path` - a repository path in backticks in a skill that does not exist. Write the pattern instead of one project's file, or quote a file the skill ships in its `assets/`.

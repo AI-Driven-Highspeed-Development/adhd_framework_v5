@@ -1,0 +1,8 @@
+# fixture: a legal adhd.lock - the pattern's shape with nothing wrong
+[[import]]
+from  = "https://github.com/acme/acme-things/releases/tag/m_office-3"
+path  = "modules/m_acme/m_office"
+stamp = "v36"
+hash  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+key   = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+wires = ["modules/_libraries/l_pikmax"]

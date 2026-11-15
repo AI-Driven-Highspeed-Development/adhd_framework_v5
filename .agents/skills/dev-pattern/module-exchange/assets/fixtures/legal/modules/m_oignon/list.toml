@@ -1,0 +1,8 @@
+# fixture: a legal list - one curated module, no path key
+[[module]]
+name    = "m_office"
+says    = "edits office files; changes are drafts until accepted"
+from    = "https://github.com/acme/acme-things/releases"
+version = 3
+stamp   = "v36"
+key     = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

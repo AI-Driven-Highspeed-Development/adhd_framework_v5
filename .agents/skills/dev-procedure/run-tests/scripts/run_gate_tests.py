@@ -45,6 +45,8 @@ ENV_PATTERN = f"{SKILLS_ROOT}/dev-pattern/composition-root-shape"
 CHECK_ENV = f"{ENV_PATTERN}/scripts/check_env_reads.py"
 CHECK_CONFIG = f"{ENV_PATTERN}/scripts/check_config.py"
 CHECK_IGNORE = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/scripts/check_gitignore.py"
+CHECK_EXCHANGE = f"{SKILLS_ROOT}/dev-pattern/module-exchange/scripts/check_exchange.py"
+EXCHANGE_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/module-exchange/assets/fixtures"
 IGNORE_SEED = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/assets/framework-block.gitignore"
 GEN_IGNORE = f"{SKILLS_ROOT}/dev-procedure/generate-gitignore/scripts/generate_gitignore.py"
 GOOD_BLUEPRINT = ("# Fixture blueprint\n\nStatus: active\n\nAssumes: nothing.\n")
@@ -126,19 +128,56 @@ def case_skills_gate(repo: Path, results: list[str]) -> None:
 
 def case_module_gate(repo: Path, results: list[str]) -> None:
     code, text = run(repo, LINT_MODULES, str(repo / MODULE_FIXTURES / "illegal"))
-    expect("verify_modules/sibling-import", code, text, True, "FAIL import-graph", results)
-    expect("verify_modules/imported-assembler", code, text, True, "FAIL import-root", results)
-    expect("verify_modules/sibling-via-from-import", code, text, True,
-           "FAIL import-graph modules/m_other/from_form.py:1: imports m_agent from modules,",
-           results)
-    expect("verify_modules/import-of-loose-code", code, text, True,
-           "FAIL import-loose modules/m_other/uses_shared.py", results)
-    expect("verify_modules/loose-file", code, text, True, "FAIL loose-file modules/shared.py",
-           results)
-    expect("verify_modules/child-imports-parent-internal", code, text, True,
-           "FAIL import-internal modules/m_agent/m_actions/peek.py", results)
+    for name, needle in (
+            ("fourth-underscore-folder", "FAIL kind-place modules/_stuff:"),
+            ("library-out-of-place", "FAIL kind-place modules/l_misplaced:"),
+            ("binding-inside-operation", "FAIL kind-place modules/m_agent/b_inner:"),
+            ("loose-file", "FAIL loose-file modules/shared.py"),
+            ("charter-in-internal", "FAIL internal modules/m_agent/internal/AGENTS.md"),
+            ("sibling-import", "FAIL import-graph modules/m_agent/m_actions/run.py"),
+            ("child-imports-parent", "FAIL import-parent modules/m_agent/m_memory/store.py"),
+            ("operation-imports-extension", "FAIL import-extension modules/m_agent/agent.py"),
+            ("operation-imports-binding", "FAIL import-graph modules/m_other/thing.py"),
+            ("sibling-via-from-import",
+             "FAIL import-graph modules/m_other/from_form.py:1: imports m_agent from modules;"),
+            ("import-of-loose-code", "FAIL import-loose modules/m_other/uses_shared.py"),
+            ("child-imports-parent-internal", "FAIL import-internal modules/m_agent/m_actions/peek.py"),
+            ("dynamic-import", "FAIL dynamic-import modules/m_other/loader.py"),
+            ("extension-imports-stranger", "FAIL import-graph modules/m_agent/x_log/log.py"),
+            ("library-imports-operation", "FAIL import-graph modules/_libraries/l_c/c.py"),
+            ("imported-entry", "FAIL import-entry modules/b_hub/hub.py"),
+            ("library-cycle", "FAIL import-cycle modules/_libraries/l_a"),
+            ("binding-cycle", "FAIL import-cycle modules/b_hub"),
+            ("contract-imports-package", "FAIL contract-import modules/_contracts/c_x/x.py"),
+            ("contract-holds-function", "FAIL contract-content modules/_contracts/c_x/x.py"),
+    ):
+        expect(f"verify_modules/{name}", code, text, True, needle, results)
     code, text = run(repo, LINT_MODULES, str(repo / MODULE_FIXTURES / "legal"))
     expect("verify_modules/legal-tree-clean", code, text, False, "", results)
+    if "WARN should-" in text:
+        results.append(f"FAIL gate-test verify_modules/kept-warnings-silent: a warning the charter "
+                       f"keeps was printed:\n{text.strip()}")
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "modules/m_a/a.py", "x = 1\n")
+        write(root, "modules/b_one/one.py", "from modules.b_two.two import y\nfrom modules.m_a.a import x\n")
+        write(root, "modules/b_two/two.py", "y = 1\n")
+        code, text = run(repo, LINT_MODULES, str(root))
+        expect("verify_modules/warn-flatten-never-fails", code, text, False,
+               "WARN should-flatten modules/b_one", results)
+        expect("verify_modules/warn-become-parent", code, text, False,
+               "WARN should-become-parent modules/b_one", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "modules/_libraries/l_a/a.py", "x = 1\n")
+        write(root, "project/playground/_libraries/l_a/try.py", "x = 1\n")
+        write(root, "project/playground/_libraries/l_gone/try.py", "x = 1\n")
+        code, text = run(repo, LINT_MODULES, str(root))
+        expect("verify_modules/playground-mirrors-full-path", code, text, True,
+               "FAIL project-mirror project/playground/_libraries/l_gone", results)
+        if "project/playground/_libraries/l_a:" in text or "project/playground/_libraries/l_a " in text:
+            results.append(f"FAIL gate-test verify_modules/playground-full-path-accepted: the folder "
+                           f"mirroring an existing library was reported:\n{text.strip()}")
 
 
 def case_skill_module_imports(repo: Path, results: list[str]) -> None:
@@ -245,6 +284,17 @@ def case_reference_gate(repo: Path, results: list[str]) -> None:
               'Module law 1 says "A module knows no sibling exists", so nothing leaks sideways.\n')
         code, text = run(repo, CHECK_CIF, str(root))
         expect("check_cif_references/charter-quote-ok", code, text, False, "", results)
+    retired = charter.replace("2. A module knows only its parent.", "2. *Retired.* Replaced by law 1.")
+    for name, rel, needle in (
+        ("retired-law-in-skill", f"{SKILLS_ROOT}/dev-pattern/p/SKILL.md", "FAIL law-cite"),
+        ("retired-law-in-blueprint", "blueprints/e/00-VISION.md", ""),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, "AGENTS.md", retired)
+            write(root, rel, "Module law 2 kept parents in view.\n")
+            code, text = run(repo, CHECK_CIF, str(root))
+            expect(f"check_cif_references/{name}", code, text, bool(needle), needle, results)
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "AGENTS.md", charter)
@@ -323,7 +373,9 @@ def case_blueprint_gate(repo: Path, results: list[str]) -> None:
                          ("paragraph-run", "consecutive paragraphs"),
                          ("nothing-shown", "sections and nothing shown"),
                          ("wide-tree", "WARN tree-width"),
-                         ("dead-diagram-path", "resolves to nothing on disk")):
+                         ("dead-diagram-path", "resolves to nothing on disk"),
+                         ("no-required-files", "FAIL core-file blueprints/e3"),
+                         ("notes-not-a-slot", "FAIL slot blueprints/e3/notes.md")):
         expect(f"check_blueprint_format/{name}", code, text, True, needle, results)
     code, text = run(repo, CHECK_BLUEPRINTS, str(repo))
     expect("check_blueprint_format/real-blueprints-clean", code, text, False, "", results)
@@ -444,14 +496,18 @@ def case_env_read_gate(repo: Path, results: list[str]) -> None:
            "FAIL env-read modules/m_a/internal/client.py:6: os.getenv", results)
     expect("check_env_reads/dotenv-outside-root", code, text, True,
            "FAIL env-read modules/m_a/internal/client.py:3: from dotenv", results)
+    expect("check_env_reads/old-marker-not-an-entry", code, text, True,
+           "FAIL env-read modules/m_a/wire.py:4: os.environ", results)
+    expect("check_env_reads/aliased-os", code, text, True,
+           "FAIL env-read modules/m_a/aliased.py:4: home.environ", results)
     code, text = run(repo, CHECK_ENV, str(repo / ENV_PATTERN / "assets/fixtures/legal"))
-    expect("check_env_reads/composition-root-allowed", code, text, False, "", results)
+    expect("check_env_reads/entry-allowed", code, text, False, "", results)
     code, text = run(repo, CHECK_ENV, str(repo))
     expect("check_env_reads/real-tree-clean", code, text, False, "", results)
 
 
 def case_config_gate(repo: Path, results: list[str]) -> None:
-    root_py = ('# adhd:composition-root\nimport os\n_OVERRIDES = {"MODEL_NAME": "model_name"}\n\n'
+    root_py = ('import os\n_OVERRIDES = {"MODEL_NAME": "model_name"}\n\n'
                'def _secret(name):\n    return os.environ.get(name, "")\n\n'
                'KEY = _secret("API_KEY")\nDEBUG = "DEBUG" in os.environ\n')
     good_cfg = "# Config for m_a. No secrets.\n\n# Model name sent to the server.\nmodel_name = \"x\"\n"
@@ -466,7 +522,7 @@ def case_config_gate(repo: Path, results: list[str]) -> None:
         ("secret-key", good_cfg + "# The key.\napi_token = \"t\"\n", good_env, "FAIL config-secret"),
         ("bad-toml", "# Config.\nmodel_name = \n", good_env, "FAIL config-parse"),
         ("env-missing", good_cfg, "# Key for the model server.\nAPI_KEY=\n",
-         "FAIL env-missing .env.example: modules/m_a/wire.py reads DEBUG"),
+         "FAIL env-missing .env.example: modules/_entries/e_a.py reads DEBUG"),
         ("env-helper-read", good_cfg, "# Optional overrides.\n# MODEL_NAME=x\n# DEBUG=1\n",
          "reads API_KEY"),
         ("env-real-secret", good_cfg, good_env.replace("API_KEY=", "API_KEY=sk-live-123"),
@@ -476,7 +532,8 @@ def case_config_gate(repo: Path, results: list[str]) -> None:
     ):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            write(root, "modules/m_a/wire.py", root_py)
+            write(root, "modules/m_a/code.py", "x = 1\n")
+            write(root, "modules/_entries/e_a.py", root_py)
             write(root, "project/config/m_a.toml", cfg)
             write(root, ".env.example", env)
             code, text = run(repo, CHECK_CONFIG, str(root))
@@ -488,6 +545,17 @@ def case_config_gate(repo: Path, results: list[str]) -> None:
         code, text = run(repo, CHECK_CONFIG, str(root))
         expect("check_config/orphan-config", code, text, True,
                "FAIL config-name project/config/m_gone.toml", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "modules/_entries/e_a.py", "x = 1\n")
+        write(root, "project/config/_entries/e_a.toml", good_cfg)
+        write(root, "project/config/_entries/e_gone.toml", good_cfg)
+        code, text = run(repo, CHECK_CONFIG, str(root))
+        expect("check_config/orphan-entry-config", code, text, True,
+               "FAIL config-name project/config/_entries/e_gone.toml", results)
+        if "project/config/_entries/e_a.toml" in text:
+            results.append(f"FAIL gate-test check_config/entry-config-accepted: the config of an "
+                           f"existing entry was reported:\n{text.strip()}")
     code, text = run(repo, CHECK_CONFIG, str(repo))
     expect("check_config/real-repo-clean", code, text, False, "", results)
 
@@ -550,6 +618,23 @@ def case_gitignore_gate(repo: Path, results: list[str]) -> None:
     expect("check_gitignore/real-repo-clean", code, text, False, "", results)
 
 
+def case_exchange_gate(repo: Path, results: list[str]) -> None:
+    code, text = run(repo, CHECK_EXCHANGE, str(repo / EXCHANGE_FIXTURES / "broken"))
+    for name, needle in (("lock-stamp", "FAIL lock-stamp"),
+                         ("lock-missing", "FAIL lock-missing"),
+                         ("lock-hash", "FAIL lock-hash"),
+                         ("lock-key", "FAIL lock-key"),
+                         ("lock-wire", "FAIL lock-wire"),
+                         ("list-path", "FAIL list-path"),
+                         ("list-name", "FAIL list-name"),
+                         ("list-version", "FAIL list-version")):
+        expect(f"check_exchange/{name}", code, text, True, needle, results)
+    code, text = run(repo, CHECK_EXCHANGE, str(repo / EXCHANGE_FIXTURES / "legal"))
+    expect("check_exchange/clean-fixture", code, text, False, "", results)
+    code, text = run(repo, CHECK_EXCHANGE, str(repo))
+    expect("check_exchange/real-repo-clean", code, text, False, "", results)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -561,7 +646,7 @@ def main(argv: list[str]) -> int:
              case_blueprint_gate,
              case_unrun_gate, case_suite_shape, case_gate_contract, case_leftover_placeholders,
              case_env_read_gate,
-             case_config_gate, case_gitignore_gate)
+             case_config_gate, case_gitignore_gate, case_exchange_gate)
     for fn in cases:
         fn(repo, results)
     for line in results:

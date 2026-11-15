@@ -7,7 +7,7 @@ python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_form
   .agents/skills/dev-pattern/blueprint-format/assets/fixtures/broken
 ```
 
-Blueprint folder `e1` opts into the full format by having a `90-STATUS.md` and then fails to provide the rest of it; folder `e2` provides the files and breaks the rules inside them. Every planted fault must appear as its own FAIL line, and the four warned shapes as WARN lines - a clean run here means the gate has gone vacuous.
+Every folder is checked in full. Folder `e1` has a `90-STATUS.md` and is missing the other two required files. Folder `e2` provides the files and breaks the rules inside them. Folder `e3` is one notes file with a legal status line and none of the three required files. Every planted fault must appear as its own FAIL line, and the four warned shapes as WARN lines - a clean run here means the gate has gone vacuous.
 
 | File | Fault | Check |
 |---|---|---|
@@ -18,5 +18,6 @@ Blueprint folder `e1` opts into the full format by having a `90-STATUS.md` and t
 | `e2/05-early-spec.md` | numbered below the 10 to 79 spec range | slot |
 | `e2/10-nothing-shown.md` | three sections, no tree, excerpt or diagram | showing (warning) |
 | `e2/90-STATUS.md` | no status line, no assumes line | status, assumes |
+| `e3/notes.md` | illegal filename, and the folder has none of the three required files | slot, core-file |
 
 A blueprint's decision sections have no shape rules of their own, so nothing here fixtures them.

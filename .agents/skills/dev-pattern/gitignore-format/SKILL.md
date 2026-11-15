@@ -9,7 +9,7 @@ description: >
   should have been ignored.
 metadata:
   category: dev-pattern
-  version: "1"
+  version: "2"
   requires: ""
   gates: check_gitignore
   applies-to: "**/.gitignore"
@@ -39,12 +39,12 @@ Rules for one folder go in a `.gitignore` inside that folder, never in the root 
 ```
 <repo>/
 ├── .gitignore                        # framework block, then project entries
-├── modules/m_<name>/.gitignore       # the module's own build output and caches
+├── modules/<module_path>/.gitignore  # the module's own build output and caches
 └── project/
     ├── config/                       # never ignored
     ├── state/                        # ignored whole, by the framework block
     ├── share/<kind>/.gitignore       # large downloads of that kind
-    └── playground/m_<name>/.gitignore  # output the module's experiments produce
+    └── playground/<module_path>/.gitignore  # output the module's experiments produce
 ```
 
 The required parts:
@@ -81,7 +81,7 @@ Review's job:
 
 ## Related
 - [module-shape](../module-shape/) - the module folder and the playground folder a nested `.gitignore` sits in.
-- [composition-root-shape](../composition-root-shape/) - the file that reads the secrets `.env` holds.
+- [composition-root-shape](../composition-root-shape/) - the entry that reads the secrets `.env` holds.
 
 ## Coverage
 `check_gitignore` asks git instead of parsing rules itself. It walks the root `.gitignore`, every nested `.gitignore` that is tracked or not ignored, the list of tracked files, and the files under `project/config/`. It checks that `.env` and `project/state/` are ignored, that no tracked file and nothing under `project/config/` matches a rule, the root file's lines for paths that belong in a nested file, and each nested file's folder and lines. It must be pointed at the top of a git work tree. It skips paths containing `assets/fixtures` when walking the real repo, and does not compare the framework block with its seed, which generate-gitignore's `--check` does.

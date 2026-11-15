@@ -3,9 +3,9 @@
 validator for AGENTS.md charters.
 
 An AGENTS.md file is called a "charter" in this repo. Kind is inferred from
-path: repo-root AGENTS.md = root constitution; any AGENTS.md inside an m_
-directory under modules/ (any nesting depth) = module charter - one shape
-for all modules, since a module may hold code, child modules, or both.
+path: repo-root AGENTS.md = root constitution; any AGENTS.md directly in a
+module directory under modules/ (m_, x_, b_, l_ or c_, any nesting depth) =
+module charter - one shape for every kind of module.
 Validates fixed sections per kind per
 references/charter-sections.md in the charter-format pattern skill, and warns when a
 module charter's character count suggests its length is worth a second look.
@@ -18,6 +18,7 @@ Usage:
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,11 +29,11 @@ SECTIONS = {
     # via the framework block and are checked separately.
     "root": ["## Part II", "### What this repo is", "### Repository layout",
              "### Root names", "### Enforcement gates", "### Skills index"],
-    # module: one shape for every module charter, any nesting depth -
-    # a module may hold code, child modules, or both.
-    "module": ["## Purpose", "## Public surface", "## Ports", "## Mediation",
-               "## Parent protocol", "## Inside", "## Never here", "## Local rules"],
+    # module: one shape for every module charter, any kind, any nesting depth.
+    "module": ["## Purpose", "## Public surface", "## Ports", "## Inside", "## Never here",
+               "## Local rules"],
 }
+MODULE_PREFIXES = ("m_", "x_", "b_", "l_", "c_")
 # Length: measured in characters, warned on, never failed. A line count cannot
 # measure a charter, because charters forbid hand-wrapped lines - one "line" is
 # a paragraph of any length, so capping lines rewards merging bullets into
@@ -82,15 +83,16 @@ def layer_for(repo: Path, charter: Path) -> str | None:
     parts = rel.parts
     if parts == ("AGENTS.md",):
         return "root"
-    if len(parts) >= 2 and parts[0] == "modules" and parts[-2].startswith("m_"):
-        return "module"  # any m_ dir, any nesting depth
+    if len(parts) >= 2 and parts[0] == "modules" and parts[-2].startswith(MODULE_PREFIXES):
+        return "module"  # any module directory, any kind, any nesting depth
     return None
 
 
 def check_charter(repo: Path, charter: Path, module_dirs: set[str]) -> tuple[str, list[str], list[str]]:
     layer = layer_for(repo, charter)
     if layer is None:
-        return "?", [f"{charter}: not at a recognized layer (root, modules/m_x/, deeper m_)"], []
+        return "?", [f"{charter}: not at a recognized layer (root, or a module directory "
+                     f"named m_, x_, b_, l_ or c_)"], []
     v: list[str] = []
     w: list[str] = []
     text = charter.read_text(encoding="utf-8")
@@ -114,7 +116,8 @@ def check_charter(repo: Path, charter: Path, module_dirs: set[str]) -> tuple[str
         if name == charter.parent.name:
             continue
         if re.search(r"\b" + re.escape(name) + r"\b", text):
-            v.append(f"{charter}: names module '{name}' - charters carry rules, not facts about other modules (module law 4: no expectations)")
+            v.append(f"{charter}: names module '{name}' - charters carry rules, not facts about other "
+                     f"modules; who imports whom is generated into REGISTRY.md")
     # root only: the framework block must be present and verbatim vs the seed
     if layer == "root":
         seed_text = _seed_framework_text(repo)
@@ -147,8 +150,11 @@ def main(argv: list[str]) -> int:
     if not charters:
         print("no AGENTS.md charters found (root or modules/**)")
         return 0
-    module_dirs = {p.name for p in (repo / "modules").rglob("m_*") if p.is_dir()} \
-        if (repo / "modules").is_dir() else set()
+    module_dirs: set[str] = set()
+    for _here, dirs, _files in os.walk(repo / "modules"):
+        dirs[:] = [d for d in dirs if d not in ("internal", "__pycache__", "node_modules")
+                   and not d.startswith(".")]
+        module_dirs |= {d for d in dirs if d.startswith(MODULE_PREFIXES) and len(d) > 2}
     violations: list[str] = []
     warnings: list[str] = []
     counts: dict[str, int] = {}

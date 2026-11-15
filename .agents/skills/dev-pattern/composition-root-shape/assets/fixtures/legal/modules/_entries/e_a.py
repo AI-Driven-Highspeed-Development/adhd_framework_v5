@@ -1,4 +1,3 @@
-# adhd:composition-root
 import os
 
 from dotenv import load_dotenv

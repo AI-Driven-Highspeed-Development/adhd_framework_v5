@@ -1,1 +1,1 @@
-from modules.m_agent.m_actions.run import go
+from modules.m_agent.agent import on_answer

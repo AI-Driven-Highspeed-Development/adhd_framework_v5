@@ -1,1 +1,1 @@
-key = "parent-private"
+KEY = 1

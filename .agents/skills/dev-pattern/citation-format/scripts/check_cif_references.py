@@ -7,7 +7,10 @@ has gone stale:
 
 1. Markdown relative links that do not resolve to files on disk.
 2. "law N" / "module law N" citations where N exceeds the number of laws
-   actually numbered in the root charter's module-system section.
+   actually numbered in the root charter's module-system section, or where
+   law N is retired there (its line opens with *Retired.*). Blueprints may
+   cite a retired law, since they describe what changed; charters and skills
+   may not.
 3. Charter quotes - text quoted near an attribution to the charter (a law
    number, "root charter", "the constitution") - that is not an exact
    substring of the charter. Covers the whole charter, not just the laws:
@@ -68,13 +71,14 @@ def agent_files(repo: Path) -> list[Path]:
     return files
 
 
-def charter_text(repo: Path) -> tuple[str, int]:
-    """Quotes are checked against the whole charter; the law count comes from the
-    numbered list in the module-system section."""
+def charter_text(repo: Path) -> tuple[str, int, set[int]]:
+    """Quotes are checked against the whole charter; the law count and the
+    retired laws come from the numbered list in the module-system section."""
     text = (repo / "AGENTS.md").read_text(encoding="utf-8")
     m = re.search(r"### The module system(.*?)(?=\n### |\Z)", text, re.S)
-    n = len(re.findall(r"^\d+\. ", m.group(1), re.M)) if m else 0
-    return text, n
+    items = re.findall(r"^(\d+)\. (.*)$", m.group(1), re.M) if m else []
+    retired = {int(num) for num, body in items if body.startswith("*Retired.*")}
+    return text, len(items), retired
 
 
 def check_links(repo: Path, f: Path, violations: list[str]) -> None:
@@ -87,14 +91,19 @@ def check_links(repo: Path, f: Path, violations: list[str]) -> None:
             violations.append(f"FAIL link {f.relative_to(repo)}: [{target}] does not exist on disk")
 
 
-def check_laws(repo: Path, f: Path, charter: str, n_laws: int, violations: list[str]) -> None:
+def check_laws(repo: Path, f: Path, charter: str, n_laws: int, retired: set[int],
+               violations: list[str]) -> None:
     if not charter or f.resolve() == (repo / "AGENTS.md").resolve():
         return  # the charter does not cite itself
     text = f.read_text(encoding="utf-8")
+    in_blueprint = f.resolve().is_relative_to((repo / "blueprints").resolve())
     for m in LAW_CITE_RE.finditer(text):
         if int(m.group(1)) > n_laws:
             violations.append(f"FAIL law-cite {f.relative_to(repo)}: cites law {m.group(1)} "
                               f"but the charter numbers {n_laws} laws")
+        elif int(m.group(1)) in retired and not in_blueprint:
+            violations.append(f"FAIL law-cite {f.relative_to(repo)}: cites law {m.group(1)}, "
+                              f"which the charter has retired - cite the law that replaced it")
     for rx in (QUOTE_AFTER_RE, QUOTE_BEFORE_RE):
         for m in rx.finditer(text):
             quote = m.group(1)
@@ -146,11 +155,11 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     repo = Path(argv[1]).resolve()
-    charter, n_laws = charter_text(repo)
+    charter, n_laws, retired = charter_text(repo)
     violations: list[str] = []
     for f in agent_files(repo):
         check_links(repo, f, violations)
-        check_laws(repo, f, charter, n_laws, violations)
+        check_laws(repo, f, charter, n_laws, retired, violations)
         check_decision_cites(repo, f, violations)
         check_code_paths(repo, f, violations)
     check_no_decision_store(repo, violations)

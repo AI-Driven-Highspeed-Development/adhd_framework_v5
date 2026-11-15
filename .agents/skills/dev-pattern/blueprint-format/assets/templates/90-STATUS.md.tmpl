@@ -1,5 +1,6 @@
 <!--
 Template for a blueprint's 90-STATUS.md. Copy to blueprints/<name>/90-STATUS.md, replace every __PLACEHOLDER__, then delete this comment.
+This is the only file in the blueprint that changes freely, which is what makes checking the blueprint for drift cheap - keep it short enough to read in one screen.
 -->
 # __BLUEPRINT_NAME__ — status
 
@@ -7,9 +8,9 @@ Status: active
 
 Assumes: [00-VISION.md](00-VISION.md) for what this blueprint is about and the terms it uses
 
-## 📊 Where this work stands
+__One bold sentence giving the state of the whole work, then one sentence on what blocks it, if anything.__
 
-__A table: step, state, and a note carrying the decision id or the evidence. States are words, not percentages. This is the only file in the blueprint that changes freely, which is what makes checking the blueprint for drift cheap - so keep it short enough to read in one screen.__
+## 📊 Where this work stands
 
 | Step | State | Notes |
 |---|---|---|
@@ -17,12 +18,22 @@ __A table: step, state, and a note carrying the decision id or the evidence. Sta
 
 ## 🔨 Next action
 
-__Exactly one action, startable by a reader who has only this file and its links. Not a phase, not a theme - the single next thing, with what done means for it. If you cannot state it in three sentences, the real next action is deciding something.__
-
-## 📊 Evidence
-
-__What was actually verified, and by what: gate output, test results, the fresh-reader test. A claim with no evidence behind it is only a claim, and this is the file where the difference shows.__
+__Exactly one action, in bold, startable by a reader who has only this file and its links, with what done means for it - a list of checkable outcomes if there are several. If you cannot state the action in three sentences, the real next action is deciding something.__
 
 ## ⚠️ Open
 
-__Questions still blocking progress, each naming the file in this blueprint whose decision section holds it, or saying the question has no answer yet. Nothing else - closed questions leave this section the moment they close.__
+### __A_BLOCKING_QUESTION_AS_A_SENTENCE__
+
+__Each question still blocking progress, naming the file in this blueprint whose decision section holds it, or saying it has no answer yet. Closed questions leave this section the moment they close.__
+
+### __A_COUNT__ designed features wait for the owner's yes
+
+__Features that answer no observed problem, designed in their topic spec and listed here so the owner answers them in one place. Delete this heading when there are none.__
+
+| Feature | What it would answer | Designed in | If declined |
+|---|---|---|---|
+| __FEATURE__ | __THE_CASE_IT_WOULD_SERVE_AND_WHETHER_ANYONE_HAS_HIT_IT__ | __LINK_TO_THE_TOPIC_SPEC__ | __WHAT_IS_REMOVED_AND_THAT_NOTHING_ELSE_CHANGES__ |
+
+## 📊 Evidence
+
+__What was actually verified, and by what: gate output, test results, a measured run. A claim with no evidence behind it is only a claim, and this is the file where the difference shows.__

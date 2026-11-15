@@ -10,7 +10,7 @@ description: >
   fix and re-check until PASS.
 metadata:
   category: dev-procedure
-  version: "5"
+  version: "6"
   requires: ""
   gates: review
 ---
@@ -34,7 +34,7 @@ Before the change:
 2. **Full checks - each one only when its trigger is present.**
    - **Clarity**, when the request is ambiguous: restate it in one short paragraph with every requirement testable as written, and list the questions it leaves open.
    - **Blueprint alignment**, when a blueprint covers this work: does the change match the blueprint's scope and design? A blueprint that turns out to be wrong is amended in the open, never quietly deviated from.
-   - **Placement and feasibility**, when the change crosses modules or is hard to undo: list the modules touched and check each edit lands in the right one (root charter, Precedence). Storage and config follow the root charter's Storage and config section - "State lives under `project/state/<module_path>/`", and modules "never read the environment or secrets themselves"; module laws 3 and 4 govern how the change communicates. List the assumptions the approach rests on, what else moves if this changes, and whether it can be reversed.
+   - **Placement and feasibility**, when the change crosses modules or is hard to undo: list the modules touched and check each edit lands in the right one (root charter, Precedence). Storage and config follow the root charter's Storage and config section - "State lives under `project/state/<module_path>/`", and modules "never read the environment or secrets themselves"; module laws 8 to 12 govern what each touched module may import, and a module the change makes cooperate with another goes through a binding or a parent. List the assumptions the approach rests on, what else moves if this changes, and whether it can be reversed.
    - **Edge cases**, when the change touches input, state or error handling: error paths, empty and old data or configs, repeated or concurrent runs, size extremes, non-ASCII text such as Chinese, and anything that must not break (byte-exact output, user data). Mark each handled, accepted, or blocking.
    - **Pattern fit**, only once the Patterns section of REGISTRY.md lists any: record the names that match; when nothing fits, record why each near-miss fails ("Never improvise a way silently" - root charter, Operating discipline).
 3. **Write down what the after half must verify** - only when full checks ran: the answered questions, the assumptions, the edge cases, and any pattern names.

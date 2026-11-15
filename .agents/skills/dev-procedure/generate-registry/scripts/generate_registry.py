@@ -36,8 +36,9 @@ GATE_REVIEW = "review"
 STATUS_RE = re.compile(r"^Status:\s*(.+?)\s*$", re.M)
 
 
-def module_facts(repo: Path) -> list[dict]:
-    """Ask the module linter what modules exist - it owns that definition."""
+def module_facts(repo: Path) -> dict:
+    """Ask the module linter what modules exist, who imports whom, and which
+    應當 warnings stand - it owns those definitions."""
     script = repo / LINT_MODULES
     if not script.is_file():
         raise SystemExit(f"FAIL registry {LINT_MODULES}: missing - the module facts come from it")
@@ -45,7 +46,7 @@ def module_facts(repo: Path) -> list[dict]:
                          capture_output=True, text=True)
     if out.returncode != 0:
         raise SystemExit(f"FAIL registry {LINT_MODULES}: --emit-facts failed:\n{out.stderr.strip()}")
-    return json.loads(out.stdout)["modules"]
+    return json.loads(out.stdout)
 
 
 def frontmatter(text: str) -> dict:
@@ -152,9 +153,31 @@ def render(repo: Path) -> str:
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out = [f"# REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 {SELF} . --write`)",
            "", f"_generated: {now}_", "",
-           "## Modules", "", "| path | charter | note |", "|---|---|---|"]
-    for m in module_facts(repo):
-        out.append(f"| {m['path']} | {'yes' if m['charter'] else 'no'} | {m['note']} |")
+           "## Modules", "", "| path | kind | charter | note |", "|---|---|---|---|"]
+    facts = module_facts(repo)
+    kinds = {m["path"]: m["kind"] for m in facts["modules"]}
+    for m in facts["modules"]:
+        charter = "-" if m["kind"] == "entry" else ("yes" if m["charter"] else "no")
+        out.append(f"| {m['path']} | {m['kind']} | {charter} | {m['note']} |")
+    imports = facts["imports"]
+    out += ["", "## Who imports whom", "",
+            "What each binding and entry imports, and which of them import each operation.", "",
+            "| binding or entry | imports |", "|---|---|"]
+    users = [p for p in imports if kinds.get(p) in ("binding", "entry")]
+    out += [f"| {p} | {', '.join(imports[p])} |" for p in users] or ["| - | - |"]
+    out += ["", "| operation | imported by bindings and entries |", "|---|---|"]
+    by: dict[str, list[str]] = {}
+    for p in users:
+        for dst in imports[p]:
+            if kinds.get(dst) == "operation":
+                by.setdefault(dst, []).append(p)
+    out += [f"| {op} | {', '.join(sorted(srcs))} |" for op, srcs in sorted(by.items())] or ["| - | - |"]
+    out += ["", "## 應當 warnings", "",
+            "Structure that ought to change. They never fail a commit; a binding's charter keeps one "
+            "by naming it under Kept warnings with the reason.", "",
+            "| module | warning | detail | kept |", "|---|---|---|---|"]
+    out += [f"| {w['module']} | {w['code']} | {w['detail']} | {'yes' if w['kept'] else 'no'} |"
+            for w in facts["warnings"]] or ["| - | - | none | - |"]
     out += ["", "## Skills", "",
             "Procedure skills. Read this table before starting work; open the SKILL.md of anything that "
             "matches the task. Pattern skills are listed under Patterns below.",

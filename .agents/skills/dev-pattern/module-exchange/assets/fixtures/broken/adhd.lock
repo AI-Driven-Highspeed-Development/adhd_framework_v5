@@ -1,0 +1,30 @@
+# fixture: planted violations - one per entry, each label fires once
+[[import]]
+from  = "https://github.com/acme/acme-things/releases/tag/m_alpha-2"
+path  = "modules/m_acme/m_alpha"
+stamp = "35"
+hash  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+key   = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+wires = ["modules/m_nope"]
+
+[[import]]
+from  = "https://github.com/acme/acme-things/releases/tag/m_gone-1"
+path  = "modules/m_acme/m_gone"
+stamp = "v36"
+hash  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+key   = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+[[import]]
+from  = "https://github.com/acme/acme-things/releases/tag/m_alpha-2"
+path  = "modules/m_acme/m_alpha"
+stamp = "v36"
+hash  = "md5:abc"
+key   = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+[[import]]
+from  = "https://github.com/acme/acme-things/releases/tag/m_alpha-2"
+path  = "modules/m_acme/m_alpha"
+stamp = "v36"
+hash  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+key   = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+notes = "hand annotation that does not belong"

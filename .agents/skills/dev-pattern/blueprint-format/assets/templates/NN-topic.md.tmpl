@@ -1,5 +1,6 @@
 <!--
 Template for a blueprint's NN-<topic>.md. Copy to blueprints/<name>/NN-<topic>.md, with NN its two-digit slot, replace every __PLACEHOLDER__, then delete this comment.
+A section belonging to a feature nobody asked for says so in its heading or first sentence, and the feature is listed in the Open table of 90-STATUS.md.
 -->
 # __BLUEPRINT_NAME__ — __TOPIC__
 
@@ -7,18 +8,28 @@ Status: draft
 
 Assumes: [01-ARCHITECTURE.md](01-ARCHITECTURE.md) for where this piece sits, __PLUS_ANY_OTHER_FILE_THE_READER_NEEDS_OR_DELETE_THIS_CLAUSE__
 
+__Lead paragraph, one or two sentences: what this piece does, with its main claim in bold.__
+
 ## 🎯 What this topic has to achieve
 
-__One lead line naming the job, then the requirements as bullets. Enough that someone who reads only this file and its Assumes links can implement it.__
+### __ONE_REQUIREMENT_AS_A_SENTENCE__
+
+__What must hold, and why, with the code shape or a real excerpt where the exact text matters. One heading per requirement. Enough that someone who reads only this file and its Assumes links can implement it.__
 
 ## 🧩 How it works
 
-__The mechanism, in the smallest structure that holds it: bullets for a set of claims, a table for enumerable facts, mermaid for relationships, prose only where an argument has to flow. Nesting stops at two levels.__
+### __ONE_MECHANISM_AS_A_SENTENCE__
+
+__Short narrative for anything with a cause or a sequence; a table for enumerable facts such as failure modes or events; mermaid for relationships, right after the paragraph naming its parts.__
 
 ## ⚖️ Decisions
 
-__The questions this file decided, written here: the answer, the reason, and what it rules out. This section is a to-do, not a record. Delete it once each rule has moved into the charter, skill, pattern or comment that enforces it. A question that is still open is named under Risks until it has an answer, not left unwritten and not filed anywhere else.__
+### __THE_DECISION_AS_A_SENTENCE__
+
+__The reason, and what it rules out. This section is a to-do, not a record: delete it once the rule has moved into the charter, skill, pattern or comment that enforces it. A question still open is named under the risks until it has an answer.__
 
 ## ⚠️ Risks and edge cases
 
-__What can go wrong, what is deliberately unhandled, and what the failure looks like when it does.__
+### __A_RISK_AS_A_SENTENCE__
+
+__What can go wrong, what is deliberately unhandled, and what the failure looks like when it does. A list of the tests this piece needs fits here or under its own heading.__

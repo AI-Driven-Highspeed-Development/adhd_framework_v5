@@ -1,5 +1,3 @@
-from modules.m_agent.ports import MemoryPort
-
-
-class Store(MemoryPort):
-    pass
+class Store:
+    def recall(self, key):
+        return key

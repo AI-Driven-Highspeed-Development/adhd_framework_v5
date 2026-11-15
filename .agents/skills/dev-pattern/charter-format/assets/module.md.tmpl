@@ -1,10 +1,12 @@
 <!--
-  Template: MODULE charter for any m_ directory at any depth under modules/
-  (a module may hold code, child modules, or both - one charter shape for all).
+  Template: MODULE charter for any module directory under modules/ - an
+  operation, extension, binding, library or contract, at any depth; one
+  charter shape for all kinds.
   Fill every __PLACEHOLDER__, then delete all comment lines. Write rules, not
   depth - the gate warns past 4000 characters and asks whether the length earns
   being read on every touch of this subtree; a charter that needs the length
-  keeps it. Never name another module anywhere - that is module law 4.
+  keeps it. Never name another module anywhere - the registry generates
+  who imports whom. A binding may add a Kept warnings section last.
 -->
 # __MODULE_NAME__
 
@@ -12,22 +14,16 @@
 __ONE_LINE.__
 
 ## Public surface
-__WHAT_THIS_MODULE_EXPOSES_UPWARD_TO_ITS_PARENT.__
+__WHAT_ITS_PUBLIC_FILES_OFFER_TO_WHOEVER_IMPORTS_IT, AND_WHAT_IT_IS_HANDED_WHEN_BUILT.__
 
 ## Ports
-__CAPABILITY_CATEGORIES_IT_DEFINES_FOR_CHILDREN_AND_OR_IMPLEMENTS_FOR_ITS_PARENT__ - mechanism, never a named module ("anything implementing __PORT__"). Or: none.
-
-## Mediation
-__HOW_MESSAGES_BETWEEN_ITS_CHILD_MODULES_ROUTE_THROUGH_IT__ (up to the lowest common ancestor, then down). Or: no module children.
-
-## Parent protocol
-__WHAT_IT_ASKS_OF_ITS_INJECTED_PARENT_HANDLE__ (contracts down, instances up - knowledge of another module is a runtime handle, never an import).
+__THE_PORTS_IT_TAKES_THE_PROTOCOLS_IT_SATISFIES_AND_THE_HOOKS_IT_ACCEPTS__ - capabilities, never a named module ("anything implementing __PORT__"). Or: none.
 
 ## Inside
-__INTERNAL_LAYOUT: entry points, where tests live.__
+__INTERNAL_LAYOUT: the file to start reading from, where tests live.__
 
 ## Never here
-Sibling imports; identity-conditional logic; secrets.
+Imports its kind may not make; branching on which object it was handed; secrets.
 
 ## Local rules
 __TIGHTENINGS_OF_THE_ROOT_CHARTER.__ Or: none yet.

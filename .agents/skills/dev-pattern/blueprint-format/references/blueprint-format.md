@@ -6,16 +6,16 @@ The canonical shape of everything under `blueprints/`. A blueprint is a design d
 
 Blueprints have two readers with opposite appetites. A human needs the reason before the concept, the concept before the detail, and visual landmarks to navigate by. An agent needs the facts that decide things, at high density with no narrative to wade through. Writing separate documents for humans and agents breaks the single-source principle, while generating multiple views adds synchronization overhead and document drift.
 
-The resolution is to split files by **how often their content changes** rather than by audience, so that each reader gets a natural entry point while every fact still exists exactly once.
+The resolution has two halves. Files are split by **how often their content changes**, so that confirming a blueprint has not drifted means reading one short file. And each file holds **one level of abstraction**, so that a reader who forgets something knows which file to go back to without searching:
 
-| Class | File | How it changes | Who enters here |
-|---|---|---|---|
-| Rationale - the problem, the terms, the goal | `00-VISION.md` | not edited once written | humans, and agents asking "why does this exist" |
-| Shape - components, boundaries, flows, diagrams | `01-ARCHITECTURE.md` | not edited once written | whoever needs to know how the pieces fit |
-| Detail - one topic per file | `10-<topic>.md` to `79-<topic>.md` | revised while its question is open, not edited once it closes | whoever implements that topic |
-| Progress - step states, the next action | `90-STATUS.md` | the only file that changes freely | agents asking "where are we" |
+| Class | File | Level | How it changes | Who enters here |
+|---|---|---|---|---|
+| Existence - the situation, the root cause, the end state | `00-VISION.md` | why this must exist | not edited once written | humans, and agents asking "why does this exist" |
+| Shape - pieces, boundaries, how a request travels | `01-ARCHITECTURE.md` | how the pieces fit | not edited once written | whoever needs to know how the pieces fit |
+| Detail - one topic per file | `10-<topic>.md` to `79-<topic>.md` | how one piece works | revised while its question is open, not edited once it closes | whoever implements that topic |
+| Progress - step states, the next action, what waits for a decision | `90-STATUS.md` | where the work stands | the only file that changes freely | agents asking "where are we" |
 
-Three of the four classes stop changing once written, so confirming a blueprint has not drifted means reading one short file rather than re-reading the whole folder. That is the whole point: the format is optimised for the cost of *verifying* a blueprint, because that is the cost that gets paid over and over.
+Three of the four classes stop changing once written. The format is optimised for the cost of *verifying* a blueprint, because that is the cost that gets paid over and over.
 
 ### Decided questions are blueprint content, and only temporarily
 
@@ -24,6 +24,18 @@ A question decided during the work is written into the blueprint file that raise
 So a decision section is a to-do, not an archive. A blueprint being retired with decision sections still in it is a blueprint with unfinished work: either the rule moves out, or the answer was never worth keeping. Nothing cites a decision section from outside the blueprint folder, because everything in one is either about to move or about to die.
 
 Two things follow, and they are the traps this replaces. There is no permanent store of past decisions anywhere in the framework, and building one is the mistake that keeps suggesting itself: such a store is unreachable from where questions actually get asked, because a reader puzzled by strange code reads the code, its comment and `git log` - never a directory of past answers. And the reason a rejected alternative is worth remembering is that it is a prohibition, which is a rule, which belongs in a charter with its reason attached. Everything not in one of those two buckets is history, and history is the commit log's job.
+
+### A feature nobody asked for waits in the status file
+
+While designing, an author often sees features the work could have that answer no problem anyone has hit: a capability a library offers, a case that might come up. Writing them into the vision or the architecture as though they were agreed is how a design grows past its request without anyone deciding it should.
+
+So a feature that answers no observed problem is **a decision waiting for the owner**. It may be designed in full, in the topic spec it belongs to, with each of its sections saying it waits for a yes. It is listed in `90-STATUS.md` under Open, in one table, so the owner answers all of them in one place:
+
+| Feature | What it would answer | Designed in | If declined |
+|---|---|---|---|
+| Answers forced into a fixed shape | checks a program reads; only the demo uses one | `10-loop.md` | the config loses `response_schema` |
+
+The last column is the test that the feature was designed separably: if declining it means more than deleting its code, it was woven into the core and has to be pulled back out before the owner can answer freely. Once the owner answers, an agreed feature loses its marking and a declined one is deleted from the spec.
 
 ## Folder shape
 
@@ -65,17 +77,32 @@ Headings in blueprint files carry a marker from this closed set, as the first ch
 
 Rules: markers appear only in `##` and `###` headings, one per heading, never inline in prose, and never outside this table. The set is closed because a marker's value comes entirely from meaning the same thing every time - then it is a type tag rather than decoration, and it serves both readers at once: a human scans for the coloured shape, and an agent greps `^## ⚖️` to collect every decision section in the repo. A marker used loosely is worse than no marker, because it teaches the reader that the shapes carry no information. The set is defined here alone, so replacing the glyphs with ASCII tags later is a one-file change.
 
+The usual arrangement puts the marker on each `##` section and leaves the `###` headings under it unmarked, since they inherit the section's kind.
+
 ## Layering: how a blueprint file is built
 
-A blueprint made of paragraph after paragraph is unreadable to a human and no denser for an agent - it is worse for both at once. So structure is not a style preference here.
+A wall of paragraphs is unreadable to a human, and a wall of bullets is no better: it hands the reader conclusions without the thread that connects them, so they cannot rebuild the argument when one point is forgotten. The shape that works for both readers is short narrative under headings that state their point, with a few marked phrases a scanning reader can follow.
 
-- **Heading levels carry meaning.** H1 names the blueprint and the file kind. H2 is a marked section. H3 is a sub-topic. There is no H4: a blueprint needing four levels is a blueprint whose specs have not been split out.
-- **Every H2 opens with one lead line** saying what the section is for, then goes into structure. A section that opens straight into bullets makes the reader infer the frame from the contents.
-- **Facts go in the smallest structure that holds them.** A table for enumerable facts, bullets for a set of claims, a tree for anything spatial, a fenced excerpt for anything whose exact text matters, mermaid for relationships, flowing prose only for an argument that genuinely has to flow.
-- **Bullets carry a bold lead-in** naming the point, then the detail on the same line. A reader scanning only the bold text should still come away with the section's claims.
-- **Nesting stops at two levels.** Deeper hierarchy belongs in a table.
+### Headings carry the argument
 
-Three shapes the gate warns about. Two are prose too long to read comfortably, measured in a repo that forbids hand-made line breaks: a single paragraph over roughly 450 characters, and more than three consecutive paragraphs in one section with no bullet, table, diagram or sub-heading between them. The third is a file of several sections that never shows anything at all - no tree, no excerpt, no diagram. `00-VISION.md` is exempt from that third warning, because this contract forbids drawings there; the architecture file and the topic specs are where a missing picture is a real defect. `90-STATUS.md` is exempt too, because a tree in a progress file is decoration. All three are warnings rather than failures, because some arguments really do need four paragraphs and a short file may legitimately have nothing to show, but a file collecting them is a file nobody will read twice.
+- **Heading levels carry meaning.** H1 names the blueprint and the file kind. H2 is a marked section of a kind from the table. H3 is one point inside it. There is no H4: a blueprint needing four levels is a blueprint whose specs have not been split out.
+- **An H3 states its point as a short sentence.** "Root cause: n8n owns every setting of the agent", not "Root cause" and not "One change at the root". A reader who reads only the headings should come away with the file's argument, in order. A heading that teases instead of telling - a promise, a riddle, a slogan - forces the reader into the paragraph to find out what it meant, which is exactly the work a heading exists to save.
+- **Every file opens with a lead paragraph** under its Assumes line: one or two sentences saying what this file covers, with the claim that matters in bold. A reader who stops there knows whether to read on.
+
+### Paragraphs tell a story
+
+- **Narrative for anything with a cause, a sequence or a reason.** A paragraph of two to four sentences that says what happens and why carries the connections between facts; the same facts as bullets drop them. The gate's warnings below keep paragraphs short.
+- **Bullets and tables only for enumerable sets** - several items of the same kind that a reader compares or looks up: requirements, failure modes, fields, test cases. A bullet carries a bold lead-in naming its point, then the detail on the same line. Nesting stops at two levels; deeper hierarchy belongs in a table.
+- **A tree for anything spatial, a fenced excerpt for anything whose exact text matters, mermaid for relationships** - see "Showing the artifact" below.
+
+### Marks let a scanning reader follow the story
+
+- **Bold the point of each paragraph, and only the point.** One phrase per paragraph, sometimes two, chosen so that reading the bold phrases alone, top to bottom, tells the story of the file. In practice that lands around fifteen to twenty per cent of the words; much more and the bold stops standing out, much less and the scanning reader has nothing to follow.
+- **Italic marks a term at the moment it is introduced**, in the sentence that defines it: "it runs in *n8n*, a visual workflow tool in a Docker container". After that the term is plain text. A reader who meets the term later and has forgotten it can scan back for the one italic occurrence.
+
+### What the gate warns about
+
+Three shapes the gate warns about. Two are prose too long to read comfortably, measured in a repo that forbids hand-made line breaks: a single paragraph over roughly 450 characters, and more than three consecutive paragraphs in one section with no bullet, table, diagram or sub-heading between them. The third is a file of several sections that never shows anything at all - no tree, no excerpt, no diagram. `00-VISION.md` is exempt from that third warning, because a vision may legitimately have nothing to draw; the architecture file and the topic specs are where a missing picture is a real defect. `90-STATUS.md` is exempt too, because a tree in a progress file is decoration. All three are warnings rather than failures, because some arguments really do need four paragraphs and a short file may legitimately have nothing to show, but a file collecting them is a file nobody will read twice.
 
 ## Showing the artifact
 
@@ -92,28 +119,64 @@ A blueprint describes things that will exist: files, directories, formats, ids, 
 
 Mermaid diagrams are encouraged - they compress relationships better than prose and both readers parse them. One constraint keeps them honest: every node ID must be a real artifact ID (a module directory, a port name, a skill or pattern name) or an alias declared in the surrounding text. Diagram rot is almost always labels drifting from the things they describe, and labels that are IDs can be checked mechanically while prose labels cannot.
 
+- **A diagram comes right after the paragraph that names its parts.** The reader meets each part in words first and then sees how the parts connect; a diagram before its text is a puzzle, and one three sections later is a gallery.
+- **Labels are plain words** - "Poster file server", "Model server" - unless the node is a real artifact, in which case it carries the artifact's id.
+- **A before-and-after pair shares its layout and its node names**, so the difference between the two pictures is the change and nothing else. A reader comparing two diagrams that are drawn differently compares the drawings, not the designs.
+- **The diagram types are flowchart and sequence diagram** for nearly everything: a flowchart for structure, causes and decisions, a sequence diagram for a request travelling between parts over time.
+- **Every diagram is rendered once before the file is called done.** The gate checks node ids, not syntax, and a diagram that fails to parse shows the reader an error box where the picture was.
+
 ## Language
 
 Write for a reader who was not in the room. Concretely:
 
-- Any term that is not ordinary English is defined at first use or linked to where it is defined. Jargon is not banned - a precise term is often shorter - but an undefined term stops the reader, and the author is always the last person able to notice it.
+- Any term that is not ordinary English is defined at first use, in italic, or linked to where it is defined. Jargon is not banned - a precise term is often shorter - but an undefined term stops the reader, and the author is always the last person able to notice it.
+- **A term the owner introduced is the term**, used as the owner used it; a name the author invented needs the owner's approval before it goes into the file (root charter, Operating discipline: "Describe, don't coin"). Where the author's word and the owner's word name the same thing, the owner's word wins.
 - No unexplained references to sessions, conversations, or prior work: "as discussed" and "the approach we agreed" are invisible to every future reader.
-- **The subject comes before the argument.** Reason before concept and concept before detail, but a reason is a reason *about* something, and a reader who has not been shown the thing cannot judge an argument over it. So `00-VISION.md` says in its first lines what the work produces and what changes because of it, in concrete plain terms, and argues afterwards. Leading with mechanism is still wrong; leading with nothing at all is worse.
-- **The two entry files split abstract from concrete, and neither may drift into the other.** `00-VISION.md` carries what was encountered, what will be done about it, and the reasoning - no directory trees, no file formats, no drawn shapes. `01-ARCHITECTURE.md` carries the shape: the annotated tree, what each part is for, and where a reader would find it. A vision file that starts drawing layouts has become a second architecture file, and an architecture file that only names its parts has left the reader with vocabulary.
 - **A terms table is not an introduction.** It hands the reader vocabulary for something they have not seen, which is the cheapest way to make a vision file complete and useless at the same time. Define each term where it first carries weight, and keep any table for re-lookup rather than for first contact.
+- **Claims about today's system are checked.** Every statement of what exists, what broke or what a number is was read in the repository, its history or a measured run, and numbers are not rounded. A problem section the author did not verify is a story the reader cannot trust. The same holds for a section describing how a product will use the design: its request and reply formats, its stop path and the steps an outside system performs for it are read from the product's code, because those seams are where a design written from memory fails.
 - Flowing single-line paragraphs, no hand-wrapped lines (root charter, Operating discipline: "No hand-made line breaks").
+
+## What each file holds
+
+### The vision says why this must exist, and nothing about how it works
+
+`00-VISION.md` is the file a reader returns to when they have lost the thread, so it carries only what would stay true if the whole design changed and the goal did not. That is the test for every sentence in it: if a different design would make the sentence false, the sentence is design and belongs in the architecture file or a topic spec. How tools run, which objects exist, what a function returns - all of that is the design's nature, not the work's reason to exist.
+
+It is written as a story in this order:
+
+1. **A lead paragraph** under the Assumes line: what the work produces and what changes because of it, in concrete plain terms. The subject comes before the argument, because a reader who has not been shown the thing cannot judge an argument about it.
+2. **The situation today**, as background. Every named thing - a tool, a service, a protocol - is introduced in a clause the first time it appears, because "n8n" and "Stop" mean nothing to a reader who has never seen them. A diagram of how things connect today belongs here when the situation has parts.
+3. **The root cause**, stated once, as a heading. Symptoms follow as examples that show the cause at work, each one verified. A list of symptoms with no cause overwhelms the reader and invites fixing them one by one, which leaves the cause in place. A diagram from the cause to its symptoms helps when there are more than two.
+4. **Alternatives the reader would think of**, and why they fail, when the work is building something that might already exist. A small comparison table works well here.
+5. **What done looks like**, as answers that mirror the problem: each symptom or cause named above gets its answer, in the same order, so the reader can check one against the other. A diagram of the end state, drawn in the same layout as the diagram of today, shows the change at a glance. The section closes with one sentence stating when the work is done, as something a reader could check.
+6. **Known limits** - what the idea itself will not fix even when it succeeds - and **non-goals** - what the idea deliberately leaves out - each with its reason in the same breath. A limit or non-goal that exists only because of a design choice belongs to the file that made the choice.
+
+Diagrams in the vision draw the situation: today, the cause and its symptoms, the end state. Directory trees and file formats never appear here, because they are design; a vision that starts drawing layouts has become a second architecture file.
+
+### The architecture shows the shape and walks one real request through it
+
+`01-ARCHITECTURE.md` carries the pieces, their boundaries and how they connect: a diagram of the shape, the annotated directory tree, and one short entry per piece linking the topic spec where its detail lives. An architecture file that only names its parts has left the reader with vocabulary.
+
+It then follows **one real request** through the pieces, as a sequence diagram with a few lines of narrative, so the reader sees the shape working rather than standing still. Decisions that shape the whole design - not one piece - sit here, each as a heading stating the decision. Weak points close the file: the parts known to be provisional, and what would force them to change.
+
+### A topic spec is enough to implement one piece
+
+A topic spec states what its piece must achieve, as headings that each state one requirement, then how it works, its decisions, and its risks. Someone who reads only the spec and its Assumes links can implement the piece. A list of the tests the piece needs fits under its risks or in its own section.
+
+### The status file says where things stand in its first sentence
+
+`90-STATUS.md` opens with one bold sentence giving the state of the whole work. Then the steps table, exactly one next action with what done means for it, the Open section holding questions that block progress and the table of features waiting for the owner, and the evidence for what was verified.
 
 ## What a blueprint must not contain
 
 - **Normative text.** A blueprint may *propose* a rule, but the rule becomes real only by moving into a charter, a skill or a pattern. Implementation is what performs that move.
 - **A rule stated as though this were its home.** A blueprint may decide a question and hold the answer while it is unfinished, but the moment that answer is a rule someone must obey, it belongs in the charter, skill or pattern that enforces it - and the blueprint's copy goes away. A blueprint is never a citation target: "the blueprint says" stops being true the day the blueprint is edited, and no gate can see it happen.
+- **A feature nobody asked for, written as agreed.** It waits in `90-STATUS.md` until the owner answers.
 - **Inventories**: lists of modules, skills, gates or other blueprints' statuses. Those live in the generated registry, and a hand-written copy is the one that rots first.
 - **Law text presented as law.** Cite laws by number, with an exact quote of the charter's words if a reminder helps. Showing what a chartered artifact looks like is not restating - see "Showing the artifact" above - and the test is whether a reader could mistake the passage for the rule's home.
 - **Another blueprint's progress.** Link to that blueprint's `90-STATUS.md`.
 - **An index of itself.** Numbered files are self-ordering; a table of contents inside a blueprint folder is an inventory of the folder it sits in.
 
-## Legacy blueprint folders
+## Every folder
 
-Blueprint folders that predate this contract keep their existing shape: they are a dated design record, and restructuring them would churn history for no gain. Only the status-line rule applies retroactively, because the registry projects those lines and a narrative status line pollutes REGISTRY.md.
-
-A blueprint folder declares itself as using the full format by having a `90-STATUS.md`, and the gate keys off exactly that. The signal has to be a name no pre-contract folder could already own, which rules out `00-VISION.md` and `01-ARCHITECTURE.md` - both are names a legacy folder may already use, and keying on either would drag exempt history into full enforcement.
+Every folder under `blueprints/` is held to this contract: the three required files, the topic-spec slots, the status line, the Assumes line, the section markers and the diagram rule. A folder missing a required file fails the gate.

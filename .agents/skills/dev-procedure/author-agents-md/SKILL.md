@@ -8,7 +8,7 @@ description: >
   sections to the charter format, reads it back, and gates on the checker.
 metadata:
   category: dev-procedure
-  version: "4"
+  version: "5"
   requires: "charter-format, sancheck-impl"
   gates: check_agents_md
 ---
@@ -19,7 +19,7 @@ metadata:
 Creating or editing any AGENTS.md - the repo root's, or a module's at any depth under `modules/`. What a finished charter looks like, for both kinds, is charter-format, which this procedure requires. The module laws a module charter describes compliance with are stated once, in the [root charter](../../../../AGENTS.md), Part I, section The module system; read that section before writing a module charter.
 
 ## Steps
-1. **Determine the kind from the path,** the same rule the gate uses: the repo root's `AGENTS.md` is the root charter; one inside any `m_` directory under `modules/` is a module charter.
+1. **Determine the kind from the path,** the same rule the gate uses: the repo root's `AGENTS.md` is the root charter; one directly inside a module directory under `modules/` - prefix `m_`, `x_`, `b_`, `l_` or `c_` - is a module charter. An entry is one file and has no charter.
 2. **For a new charter, copy the scaffold** for its kind from charter-format's `assets/` (`root.md.tmpl` or `module.md.tmpl`) and fill every `__PLACEHOLDER__`. For an edit, keep the existing sections in place.
 3. **For a root charter, compose Part I:** insert everything in charter-format's `assets/framework-charter.md.tmpl` after its comment header at the `__FRAMEWORK_BLOCK__` marker, verbatim, and put the template's version in the opening marker.
 4. **Write rules, not state.** Anything about what currently exists - children, versions, counts - belongs to REGISTRY.md; a rule that seems to need an exception is a deliberate change to the root charter, not a quiet deviation in this one.
