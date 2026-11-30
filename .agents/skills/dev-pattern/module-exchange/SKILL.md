@@ -8,7 +8,7 @@ description: >
   to another repository, or landing one from elsewhere into modules/.
 metadata:
   category: dev-pattern
-  version: "2"
+  version: "3"
   requires: ""
   gates: check_exchange
   applies-to: "adhd.lock, modules/**/list.toml"
@@ -34,9 +34,13 @@ key   = "sha256:... - acme's publisher key fingerprint, recorded at first import
 wires = ["modules/_libraries/l_pikmax"]
 ```
 
-- **`from`, `path`, `stamp`, `hash` and `key` are required; `wires` is optional.** A wire records a module outside the landed subtree that its code imports - a library, a contract, or for a landed binding an operation - written down at landing so the tree can be checked without the artifact.
+- **`from`, `path`, `stamp` and `hash` are required; `key`, `wires` and `skills` are optional.** A wire records a module outside the landed subtree that its code imports - a library, a contract, or for a landed binding an operation - written down at landing so the tree can be checked without the artifact.
 - **`path` names where the subtree landed** - a module path under `modules/`, every component a module name or one of the grouping folders `_libraries` and `_contracts`, present on disk.
 - **`stamp` is the framework stamp of the landing**, `hash` the release's content hash, both `key` and `hash` in the form `sha256:` followed by 64 lowercase hex characters.
+- **`skills` names the pattern skills that land with the subtree**, each a skill folder path. A pattern is bound to a subtree when its `applies-to` matches a file inside it, so a project that takes part of a product takes that part's patterns and no others.
+- **`key` is absent for a landing from a checkout the owner controls**, where the commit named in `from` pins the content. It is present for a release from another publisher, which the landing tool refuses until signature checking is built.
+
+**A landing from a checkout** is made by `land_module.py`, the tool of [create-module](../../dev-procedure/create-module): it copies the subtree and the skills bound to it, writes the entry and adds one hook line per gate a landed skill names. Its check, which the commit hook runs, fails when the copy on disk is not the hash in its entry, or when a bound skill is missing or unlisted.
 
 **A published release is a signed subtree closure plus a manifest.** The manifest travels beside the subtree, never sits in this repository, and review checks it against the artifact it accompanies:
 
@@ -74,11 +78,13 @@ Caught by `check_exchange`:
 
 - `adhd.lock` that is not valid TOML (`lock-parse`), holds anything but `[[import]]` entries (`lock-shape`), or an entry with an unknown key (`lock-key`).
 - An entry whose `path` is not a module path under `modules/` (`lock-path`), names a directory the tree does not hold (`lock-missing`), whose `stamp` is not a framework stamp (`lock-stamp`), whose `hash` or `key` is not `sha256:` with 64 lowercase hex characters (`lock-hash`), or whose `wires` name a module the tree does not hold (`lock-wire`).
+- An entry whose `skills` names something that is not a skill folder path (`lock-skill-shape`), or a skill the tree does not hold (`lock-skill-missing`).
+- Caught by `land_module.py . --check`, which reads the same file for the bytes behind each entry: a landed subtree that is not the hash in its entry (`lock-content`), and a skill listed that binds nothing in the subtree, or bound and not listed (`lock-skills`).
 - A `list.toml` that is not valid TOML (`list-parse`), holds anything but `[[module]]` entries (`list-shape`), or an entry with an unknown key (`list-key`), carrying a `path` (`list-path`), whose `name` is not a module name (`list-name`), whose `version` is not an integer (`list-version`), whose `stamp` is not a framework stamp (`list-stamp`), or whose `key` is not a fingerprint (`list-fingerprint`).
 
 Review's job:
 
-- A landed subtree edited by hand - the gate checks presence, not bytes; the pinned hash catches it at the next update, and a needed change goes upstream or the entry is deleted and the copy declared home-grown.
+- A landed subtree that needs a change - the check refuses the copy the moment it differs from its entry; the change goes upstream, or the entry is deleted and the copy declared home-grown.
 - A manifest that lies about the artifact beside it - the manifest travels with the release, so no committed check can compare them.
 - A signature nobody verified, a curator's honesty, and a closure missing an ancestor - all facts about artifacts this repository never holds.
 

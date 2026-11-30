@@ -148,6 +148,20 @@ def blueprint_rows(repo: Path) -> list[tuple[str, str, str]]:
     return rows
 
 
+
+
+
+
+def render_table(heading: list[str], header: str, rows: list[str]) -> list[str]:
+    """A section of the index: its prose, its table, and a row of dashes when
+    the projection has nothing to project. A table with a header and no rows
+    reads as a table to a harness and as nothing to a reader, so an empty
+    projection is shown as an empty table, never as a blank section."""
+    cells = header.strip().strip("|").split("|")
+    out = heading + [header, "|" + "|".join(["---"] * len(cells)) + "|"]
+    return out + (rows or ["| " + " | ".join(["-"] * len(cells)) + " |"])
+
+
 def render(repo: Path) -> str:
     skills = skill_rows(repo)
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -199,9 +213,8 @@ def render(repo: Path) -> str:
                 f"| {s['gates'] or '-'} | {s['trigger'] or '-'} |" for s in pats]
     else:
         out.append("(none registered yet)")
-    out += ["", "## Blueprints", "", "| blueprint folder | file | status |", "|---|---|---|"]
-    for folder, fname, st in blueprint_rows(repo):
-        out.append(f"| {folder} | {fname} | {st} |")
+    out += render_table(["", "## Blueprints", ""], "| blueprint folder | file | status |",
+                        [f"| {folder} | {fname} | {st} |" for folder, fname, st in blueprint_rows(repo)])
     return "\n".join(out) + "\n"
 
 

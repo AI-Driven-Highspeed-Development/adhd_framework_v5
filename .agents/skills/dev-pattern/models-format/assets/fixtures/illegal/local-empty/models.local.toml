@@ -1,0 +1,6 @@
+# What this machine serves the endpoints of models.toml at, and whether it can
+# reach them. The file is this machine's own and is never committed.
+
+# The fault: the endpoint of models.toml is named, and the table says nothing -
+# no address, no name of its own, no word on whether this machine can reach it.
+[qwen-coder]

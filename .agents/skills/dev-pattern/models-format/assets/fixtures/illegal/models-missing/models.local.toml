@@ -1,0 +1,10 @@
+# The `models-missing` fixture: a machine folder with the machine's own file and
+# no shared list beside it. A project that knows which endpoints exist on a
+# machine it has not described is a project reading a file that does not exist.
+# The fault is what is not here: the folder has no models.toml.
+
+# What this machine serves, and whether it can reach it - written against
+# endpoints no file lists.
+[qwen-coder]
+served_at = "http://127.0.0.1:8080/v1"
+reachable = true

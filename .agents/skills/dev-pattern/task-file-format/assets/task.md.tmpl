@@ -1,0 +1,33 @@
+<!--
+  Template: TASK file for one dispatch of one subagent - a file named
+  <task-name>.task.md, written by the main agent before it dispatches.
+  Copy to the folder that holds the task you are setting, fill every
+  __PLACEHOLDER__ with prose (delete the guidance text), then delete this
+  comment. `Repository:` takes the absolute path of the checkout the subagent
+  works in. Run the pattern's gate on the folder, `check_task_file.py`, before
+  anything is sent: it checks the seven slots, the order they sit in, and that
+  every path in the third slot exists under the repository.
+-->
+# Task: __ONE_LINE_NAME__
+Repository: __ABSOLUTE_PATH_OF_THE_CHECKOUT__
+
+## What you are and may touch
+__Who you work for, which files and folders you may read, which you may edit, and what to do when a read or an edit is refused.__
+
+## The change and why
+__The change asked for, and the situation in the code today that makes it wanted.__
+
+## Where the truth is
+__An ordered list: the tests that define done first, then the spec, the charter and the code to read - each as a path, with one line saying what to look for in it. A fact the subagent can read is a pointer here, not a sentence.__
+
+## Design latitude and boundaries
+__What you decide for yourself, what is out of scope, and the files you edit only. When it costs less than it saves, name one existing sibling to copy the shape of, or a skeleton whose bodies are to be filled; when neither pays, say the design is the author's within the spec.__
+
+## Done means
+__Two checks, stated so a stranger can run them, and who runs each: a narrow, fast one that fails today and passes when the change is right, then the wider suite that must still pass.__
+
+## When blocked
+__What to do when the task cannot be done honestly - which questions to raise, in what form, and what to send back when no honest result exists.__
+
+## What to send back
+__The shape of the final message, including what to do with an API you relied on but could not confirm, and a request for anything the subagent found wrong outside the task, one line each: it read files and tests you did not, and a wrong document is cheaper to hear now.__

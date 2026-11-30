@@ -21,6 +21,7 @@ Usage: python3 run_gate_tests.py <repo-root>
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -47,6 +48,19 @@ CHECK_CONFIG = f"{ENV_PATTERN}/scripts/check_config.py"
 CHECK_IGNORE = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/scripts/check_gitignore.py"
 CHECK_EXCHANGE = f"{SKILLS_ROOT}/dev-pattern/module-exchange/scripts/check_exchange.py"
 EXCHANGE_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/module-exchange/assets/fixtures"
+CHECK_TASK_FILE = f"{SKILLS_ROOT}/dev-pattern/task-file-format/scripts/check_task_file.py"
+TASK_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/task-file-format/assets/fixtures"
+CHECK_WORKER_FILE = f"{SKILLS_ROOT}/dev-pattern/worker-file-format/scripts/check_worker_file.py"
+WORKER_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/worker-file-format/assets/fixtures"
+CHECK_MODELS = f"{SKILLS_ROOT}/dev-pattern/models-format/scripts/check_models.py"
+MODELS_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/models-format/assets/fixtures"
+FRAMEWORK_SET = f"{SKILLS_ROOT}/dev-procedure/author-agents-md/scripts/framework_set.py"
+LAND_MODULE = f"{SKILLS_ROOT}/dev-procedure/create-module/scripts/land_module.py"
+CHECK_EXCHANGE = f"{SKILLS_ROOT}/dev-pattern/module-exchange/scripts/check_exchange.py"
+CHECK_TOOL_LISTS = f"{SKILLS_ROOT}/domain-pattern/tool-lists/scripts/check_tool_lists.py"
+CHECK_METHOD_LIST = f"{SKILLS_ROOT}/domain-pattern/method-list/scripts/check_method_list.py"
+CHECK_A2UI_OFFER = f"{SKILLS_ROOT}/domain-pattern/a2ui-offer/scripts/check_a2ui_offer.py"
+OFFER_FIXTURES = f"{SKILLS_ROOT}/domain-pattern/a2ui-offer/assets/fixtures"
 IGNORE_SEED = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/assets/framework-block.gitignore"
 GEN_IGNORE = f"{SKILLS_ROOT}/dev-procedure/generate-gitignore/scripts/generate_gitignore.py"
 GOOD_BLUEPRINT = ("# Fixture blueprint\n\nStatus: active\n\nAssumes: nothing.\n")
@@ -618,6 +632,101 @@ def case_gitignore_gate(repo: Path, results: list[str]) -> None:
     expect("check_gitignore/real-repo-clean", code, text, False, "", results)
 
 
+def case_product_files_gate(repo: Path, results: list[str]) -> None:
+    # These cases exercise the product files of a repository that holds three gates of its own. A repository
+    # without them, the seed among them, has nothing for them to run on, and the line says so.
+    if not all((repo / gate).is_file() for gate in (CHECK_TOOL_LISTS, CHECK_METHOD_LIST, CHECK_A2UI_OFFER)):
+        print("run_gate_tests: the cases of product files are not run here, because this repository holds "
+              "none of the three gates they exercise")
+        return
+    code, text = run(repo, CHECK_TOOL_LISTS, str(repo))
+    expect("tool-lists/repo", code, text, False, "", results)
+    code, text = run(repo, CHECK_METHOD_LIST, str(repo))
+    expect("method-list/repo", code, text, False, "", results)
+    code, text = run(repo, CHECK_A2UI_OFFER, str(repo))
+    expect("a2ui-offer/repo", code, text, False, "", results)
+    good_tools = "def tool_lists(product):\n    return {'read': [], 'draft': [], 'write': [], 'destructive': []}\n"
+    bad_tools = "def tool_lists(product):\n    return {'read': [], 'write': []}\n"
+    good_offer = ("def a2ui_offer(product):\n"
+                  "    return {'about': 'Items.', 'windows': {}, 'surfaces': None, "
+                  "'components': None, 'behaviored_components': {}}\n")
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "modules/m_demo/tool_lists.py", good_tools)
+        write(root, "modules/m_demo/a2ui_offer.py", good_offer)
+        code, text = run(repo, CHECK_TOOL_LISTS, str(root))
+        expect("tool-lists/clean", code, text, False, "", results)
+        code, text = run(repo, CHECK_A2UI_OFFER, str(root))
+        expect("a2ui-offer/clean", code, text, False, "", results)
+        code, text = run(repo, CHECK_A2UI_OFFER, f"{OFFER_FIXTURES}/legal")
+        expect("a2ui-offer/child-method", code, text, False, "", results)
+        code, text = run(repo, CHECK_A2UI_OFFER, f"{OFFER_FIXTURES}/illegal")
+        expect("a2ui-offer/stranger-method", code, text, True, "no child operation", results)
+        write(root, "modules/m_demo/other.py", "from .a2ui_offer import a2ui_offer\n")
+        code, text = run(repo, CHECK_A2UI_OFFER, str(root))
+        expect("a2ui-offer/import", code, text, True, "does not import", results)
+        write(root, "modules/m_demo/other.py", "x = 1\n")
+        write(root, "modules/m_demo/toys.py", "from .a2ui_offer import a2ui_offer\n")
+        code, text = run(repo, CHECK_A2UI_OFFER, str(root))
+        expect("a2ui-offer/toys-import", code, text, False, "", results)
+        write(root, "modules/m_demo/tool_lists.py", bad_tools)
+        code, text = run(repo, CHECK_TOOL_LISTS, str(root))
+        expect("tool-lists/keys", code, text, True, "FAIL tool-lists", results)
+        write(root, "modules/m_demo/use.py", "from tool_lists import tool_lists\n")
+        write(root, "modules/m_demo/tool_lists.py", good_tools)
+        code, text = run(repo, CHECK_TOOL_LISTS, str(root))
+        expect("tool-lists/import", code, text, True, "does not import", results)
+        with tempfile.TemporaryDirectory() as td2:
+            ml_root = Path(td2)
+            good_methods = ('def methods(product):\n'
+                            '    return [\n'
+                            '        {"method": product.read, "danger": "read"},\n'
+                            '        {"method": product.add, "danger": "write", "leaks": ["internet"]},\n'
+                            '    ]\n')
+            write(ml_root, "modules/m_demo/methods.py", good_methods)
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/clean", code, text, False, "", results)
+            write(ml_root, "modules/m_demo/methods.py",
+                  'def methods(product):\n'
+                  '    return [{"method": product.read, "danger": "delete"}]\n')
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/danger", code, text, True, "danger", results)
+            write(ml_root, "modules/m_demo/methods.py",
+                  'def methods(product):\n'
+                  '    return [{"method": product.read, "danger": "read", "leaks": ["sends"]}]\n')
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/leaks", code, text, True, "leaks", results)
+            # The answers tag: "file" is a method that answers a file's bytes; any other word is refused.
+            write(ml_root, "modules/m_demo/methods.py",
+                  'def methods(product):\n'
+                  '    return [{"method": product.file, "danger": "read", "answers": "file"}]\n')
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/answers-clean", code, text, False, "", results)
+            write(ml_root, "modules/m_demo/methods.py",
+                  'def methods(product):\n'
+                  '    return [{"method": product.file, "danger": "read", "answers": "page"}]\n')
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/answers", code, text, True, "answers", results)
+            write(ml_root, "modules/m_demo/methods.py",
+                  'def methods(product):\n'
+                  '    return [\n'
+                  '        {"method": product.read, "danger": "read"},\n'
+                  '        {"method": product.read, "danger": "write"},\n'
+                  '    ]\n')
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/twice", code, text, True, "listed twice", results)
+            write(ml_root, "modules/m_demo/use.py", "from methods import methods\n")
+            code, text = run(repo, CHECK_METHOD_LIST, str(ml_root))
+            expect("method-list/import", code, text, True, "does not import", results)
+        write(root, "modules/m_demo/a2ui_offer.py", "def a2ui_offer(product):\n    return {'about': 'x'}\n")
+        code, text = run(repo, CHECK_A2UI_OFFER, str(root))
+        expect("a2ui-offer/keys", code, text, True, "FAIL a2ui-offer", results)
+        write(root, "modules/m_demo/a2ui_offer.py",
+              "def a2ui_offer(product):\n    return {'about': 'x', 'presets': {}}\n")
+        code, text = run(repo, CHECK_A2UI_OFFER, str(root))
+        expect("a2ui-offer/old-key", code, text, True, "FAIL a2ui-offer", results)
+
+
 def case_exchange_gate(repo: Path, results: list[str]) -> None:
     code, text = run(repo, CHECK_EXCHANGE, str(repo / EXCHANGE_FIXTURES / "broken"))
     for name, needle in (("lock-stamp", "FAIL lock-stamp"),
@@ -635,6 +744,291 @@ def case_exchange_gate(repo: Path, results: list[str]) -> None:
     expect("check_exchange/real-repo-clean", code, text, False, "", results)
 
 
+def case_task_file_gate(repo: Path, results: list[str]) -> None:
+    code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "illegal"))
+    for name, needle in (
+            ("repository-missing", "FAIL repository-missing"),
+            ("slot-missing", "FAIL slot-missing"),
+            ("slot-order", "FAIL slot-order"),
+            ("slot-empty", "FAIL slot-empty"),
+            ("pointer-missing", "FAIL pointer-missing"),
+            ("placeholder", "FAIL placeholder")):
+        expect(f"check_task_file/{name}", code, text, True, needle, results)
+    code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "legal"))
+    expect("check_task_file/clean-fixture", code, text, False, "", results)
+    code, text = run(repo, CHECK_TASK_FILE, str(repo))
+    expect("check_task_file/real-repo-clean", code, text, False, "", results)
+
+
+def case_worker_file_gate(repo: Path, results: list[str]) -> None:
+    """The gate is pointed at a machine folder - the folder that holds
+    `models.toml` and the `workers` folder - so each fixture is one machine
+    folder holding one worker folder with one planted fault, and is run on its
+    own: a folder named for a label must fail for that label and no other.
+    The one fixture with no worker folder at all is `workers-missing`: it plants
+    the fault in the machine folder itself."""
+    labels = ("worker-name-missing", "endpoint-missing", "called-missing", "stamp-incomplete",
+              "stamp-twice", "probe-missing", "endpoint-unknown", "standing-missing",
+              "section-silent", "entry-evidence", "entry-action", "entry-confirmed",
+              "section-name", "shared-left", "workers-missing")
+    for name in labels:
+        code, text = run(repo, CHECK_WORKER_FILE, str(repo / WORKER_FIXTURES / "illegal" / name))
+        expect(f"check_worker_file/{name}", code, text, True, f"FAIL {name} ", results)
+        # One fault, named once and for nothing else: a fixture that also trips
+        # a second label is a fixture that tests two rules at once, and the
+        # green run of its neighbour would hide the second one.
+        foreign = [line for line in text.splitlines()
+                   if line.startswith("FAIL ") and not line.startswith(f"FAIL {name} ")]
+        if foreign:
+            results.append(f"FAIL gate-test check_worker_file/{name}: the fixture is clean but "
+                           f"for its one fault, and the gate named a second one:\n"
+                           + "\n".join(foreign))
+    code, text = run(repo, CHECK_WORKER_FILE, str(repo / WORKER_FIXTURES / "legal"))
+    expect("check_worker_file/clean-fixture", code, text, False, "", results)
+    # A worker the harness defines writes the three parts the harness owns as
+    # `as the harness defines, unchecked`, and the model part with the name the
+    # machine's models.toml states for its endpoint; a worker opened and never
+    # run writes `Probed: not yet`. Assembled in temp, so no copy of the
+    # pattern's legal fixture is committed and no home folder is written to.
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "models.toml",
+              '[qwen-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
+              'thinking = true\ncost = "free"\n')
+        write(root, "workers/harness/WORKER.md",
+              "# Worker: code_reviewer of the harness\nEndpoint: qwen-coder\n"
+              "Called: the harness's own `code_reviewer` subagent, dispatched by name\n"
+              "Stamp: model = Qwen3-Coder-480B; tools = as the harness defines, "
+              "unchecked; boundary = as the harness defines, unchecked; gets = as the harness "
+              "defines, unchecked\nProbed: not yet\n\n"
+              "## Standing instructions\nThe standing instructions of `code_reviewer` are its own; "
+              "none is sent with the task.\n\n"
+              "## What it can do\nUnknown. No run has shown it yet.\n\n"
+              "## What it must be told\nUnknown. No run has shown it yet.\n\n"
+              "## What must not be trusted alone\nUnknown. No run has shown it yet.\n")
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/harness-stamp-and-not-yet", code, text, False, "", results)
+        # The machine folder holds no `models.toml`: the endpoint names are the
+        # models gate's to check, so the worker files are checked for shape and
+        # the gate says in a WARN line that it skipped the names.
+        (root / "models.toml").unlink()
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/no-models-file-warns", code, text, False,
+               "WARN endpoint-tables-missing", results)
+
+
+def case_models_gate(repo: Path, results: list[str]) -> None:
+    """The models gate reads the machine folder: models.toml, and models.local.toml
+    when it is there. A machine with no such folder is a machine with no endpoints,
+    which is a fact to report, not a violation - so it warns and exits 0."""
+    code, text = run(repo, CHECK_MODELS, str(repo / MODELS_FIXTURES / "legal"))
+    expect("check_models/clean-fixture", code, text, False, "", results)
+    for name in ("models-missing", "models-parse", "endpoint-name", "key-missing",
+                 "key-unknown", "value-type", "local-orphan", "local-empty"):
+        code, text = run(repo, CHECK_MODELS, str(repo / MODELS_FIXTURES / "illegal" / name))
+        expect(f"check_models/{name}", code, text, True, f"FAIL {name}", results)
+    with tempfile.TemporaryDirectory() as td:
+        absent = Path(td) / "no-machine-folder"
+        code, text = run(repo, CHECK_MODELS, str(absent))
+    expect("check_models/machine-folder-missing", code, text, False,
+           "WARN machine-folder-missing", results)
+
+
+def case_framework_set_gate(repo: Path, results: list[str]) -> None:
+    """The framework set: the marker's hash equals the hash of the files on disk."""
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "AGENTS.md",
+              "# fixture\n\n<!-- adhd:framework-charter v1 | verbatim framework block (Part I) -->\n"
+              "Framework block text.\n<!-- /adhd:framework-charter -->\n\n## Part II\n\nProse.\n")
+        write(root, SEED,
+              "<!--\nVersion: v1.\n-->\n\nTemplate block text.\n")
+        write(root, f"{SKILLS_ROOT}/dev-procedure/author-agents-md/SKILL.md", "# procedure\n")
+        write(root, f"{SKILLS_ROOT}/dev-pattern/charter-format/SKILL.md", "# pattern\n")
+        write(root, ".githooks/pre-commit", "#!/usr/bin/env bash\necho gates\n")
+        write(root, ".github/workflows/gates.yml", "name: gates\n")
+        # 1. --write sets the marker's hash and raises the stamp by one.
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--write")
+        expect("framework_set/write-exits-0", code, text, False, "", results)
+        # 2. --check is clean after --write.
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/check-clean", code, text, False, "", results)
+        # 3. --write raised the stamp: v1 -> v2.
+        if "adhd:framework-charter v2 " not in (root / "AGENTS.md").read_text(encoding="utf-8"):
+            results.append("FAIL gate-test framework_set/stamp-raised: after --write on a changed set "
+                           "the marker's stamp is not v2")
+        # 4. Changing one file of the set makes --check fail with set-mismatch.
+        write(root, f"{SKILLS_ROOT}/dev-pattern/charter-format/SKILL.md", "# pattern changed\n")
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/set-mismatch", code, text, True, "FAIL set-mismatch", results)
+        # 5. --write + --check is clean and the stamp reads v3.
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--write")
+        expect("framework_set/rewrite-exits-0", code, text, False, "", results)
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/rewrite-check-clean", code, text, False, "", results)
+        # 6. A marker whose hash is replaced by 64 zeros fails with set-mismatch.
+        agents_text = (root / "AGENTS.md").read_text(encoding="utf-8")
+        broken = re.sub(r"set = sha256:[0-9a-f]{64}",
+                        "set = sha256:" + "0" * 64, agents_text, count=1)
+        (root / "AGENTS.md").write_text(broken, encoding="utf-8")
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/set-mismatch-zeroed-hash", code, text, True, "FAIL set-mismatch",
+               results)
+        # 7. A marker with its set = ... part removed fails with set-missing.
+        agents_text2 = (root / "AGENTS.md").read_text(encoding="utf-8")
+        stripped = re.sub(r" \| set = sha256:[0-9a-f]{64}", "", agents_text2, count=1)
+        (root / "AGENTS.md").write_text(stripped, encoding="utf-8")
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/set-missing-no-hash", code, text, True, "FAIL set-missing", results)
+        # 8. The tool writes the hash back; a template whose Version is then changed to v9 fails
+        #    with stamp-mismatch.
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--write")
+        expect("framework_set/restore-exits-0", code, text, False, "", results)
+        seed_text = (root / SEED).read_text(encoding="utf-8")
+        (root / SEED).write_text(re.sub(r"Version: v\d+\.", "Version: v9.", seed_text, count=1),
+                                 encoding="utf-8")
+        code, text = run(repo, FRAMEWORK_SET, str(root), "--check")
+        expect("framework_set/stamp-mismatch-v9", code, text, True, "FAIL stamp-mismatch", results)
+        # 9. Called with no path argument: prints its docstring and exits 2.
+        code, text = run(repo, FRAMEWORK_SET)
+        if code != 2 or not text.strip():
+            results.append(f"FAIL gate-test framework_set/no-args-usage: with no argument it exited {code} "
+                           f"and printed {len(text.strip())} character(s); a gate prints its "
+                           f"docstring and exits 2")
+
+def case_land_module_gate(repo: Path, results: list[str]) -> None:
+    """A landing: the subtree and its bound skills arrive, the entry pins them, and a hand edit fails the check."""
+    with tempfile.TemporaryDirectory() as source_td, tempfile.TemporaryDirectory() as target_td:
+        source, target = Path(source_td), Path(target_td)
+        subprocess.run(["git", "init", "-q", str(source)], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "--allow-empty", "-m", "init"], check=True)
+        write(source, "modules/_libraries/l_tool/AGENTS.md", "# l_tool\n\n## Purpose\nA tool.\n")
+        write(source, "modules/_libraries/l_tool/tool.py", "VALUE = 1\n")
+        write(source, "modules/m_thing/AGENTS.md", "# m_thing\n\n## Purpose\nA thing.\n")
+        write(source, f"{SKILLS_ROOT}/domain-pattern/tool-shape/SKILL.md",
+              "---\nname: tool-shape\nmetadata:\n  category: domain-pattern\n  version: \"1\"\n"
+              "  requires: \"\"\n  gates: \"review\"\n  applies-to: \"**/tool.py\"\n---\n\n# Tool shape\n")
+        subprocess.run(["git", "-C", str(source), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "-m", "source"], check=True)
+        write(target, "AGENTS.md", "# target\n\n<!-- adhd:framework-charter v40 | verbatim framework block -->\n"
+              "Block.\n<!-- /adhd:framework-charter -->\n")
+        write(target, ".githooks/pre-commit", "#!/usr/bin/env bash\npython3 other.py . || fail=1\n")
+        # 1. pin names the hash and the one skill bound to the subtree.
+        code, text = run(repo, LAND_MODULE, str(source), "pin", "modules/_libraries/l_tool")
+        expect("land_module/pin", code, text, False, "'.agents/skills/domain-pattern/tool-shape'", results)
+        # 2. A wire the target does not hold refuses the landing, and nothing is written.
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/m_thing",
+                         "--wire", "modules/_libraries/l_absent")
+        expect("land_module/wire-refused", code, text, True, "REFUSED", results)
+        if (target / "adhd.lock").exists():
+            results.append("FAIL gate-test land_module/wire-refused-wrote: a refused landing wrote adhd.lock")
+        # 3. The landing copies the subtree and its bound skill, writes the entry and keeps the hook as it was.
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_tool")
+        expect("land_module/land", code, text, False, "landed modules/_libraries/l_tool and 1 skill(s)", results)
+        if not (target / ".agents/skills/domain-pattern/tool-shape/SKILL.md").is_file():
+            results.append("FAIL gate-test land_module/skill-landed: the bound skill did not land with the subtree")
+        # 4. The check is clean, and a landed file edited by hand fails it.
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("land_module/check-clean", code, text, False, "", results)
+        write(target, "modules/_libraries/l_tool/tool.py", "VALUE = 2\n")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("land_module/lock-content", code, text, True, "FAIL lock-content", results)
+        # 5. An update of an edited copy is refused; of a restored copy it lands again.
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_tool",
+                         "--update")
+        expect("land_module/update-refused", code, text, True, "REFUSED", results)
+        write(target, "modules/_libraries/l_tool/tool.py", "VALUE = 1\n")
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_tool")
+        expect("land_module/exists-refused", code, text, True, "already exists", results)
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_tool",
+                         "--update")
+        expect("land_module/update", code, text, False, "", results)
+        # 6. A listed skill removed from the tree fails the check.
+        shutil.rmtree(target / ".agents/skills/domain-pattern/tool-shape")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("land_module/lock-skill", code, text, True, "FAIL lock-skill ", results)
+        # 7. An entry that names a publisher key does not land.
+        lock_text = (target / "adhd.lock").read_text(encoding="utf-8")
+        (target / "adhd.lock").write_text(lock_text.replace("[[import]]\n", '[[import]]\nkey = "sha256:' + "b" * 64
+                                            + '"\n', 1), encoding="utf-8")
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_tool",
+                         "--update")
+        expect("land_module/key-refused", code, text, True, "publisher key", results)
+        # 8. Called with no path argument: prints its docstring and exits 2.
+        code, text = run(repo, LAND_MODULE)
+        if code != 2 or not text.strip():
+            results.append(f"FAIL gate-test land_module/no-args-usage: with no argument it exited {code} "
+                           f"and printed {len(text.strip())} character(s); a gate prints its "
+                           f"docstring and exits 2")
+
+
+def case_exchange_skills(repo: Path, results: list[str]) -> None:
+    """A lock entry may name the skills that landed with its module, and need not name a publisher key."""
+    good_hash = "sha256:" + "c" * 64
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "modules" / "m_x").mkdir(parents=True)
+        entry = ('[[import]]\nfrom = "/elsewhere/repo@abc"\npath = "modules/m_x"\nstamp = "v40"\n'
+                 f'hash = "{good_hash}"\n')
+        # 1. No key, no skills: legal.
+        write(root, "adhd.lock", entry)
+        code, text = run(repo, CHECK_EXCHANGE, str(root))
+        expect("exchange/no-key-legal", code, text, False, "", results)
+        # 2. A skill that is not a skill folder path fails with lock-skill-shape.
+        write(root, "adhd.lock", entry + 'skills = ["tool-shape"]\n')
+        code, text = run(repo, CHECK_EXCHANGE, str(root))
+        expect("exchange/skill-shape", code, text, True, "FAIL lock-skill-shape", results)
+        # 3. A well-shaped skill the tree does not hold fails with lock-skill-missing.
+        write(root, "adhd.lock", entry + 'skills = [".agents/skills/domain-pattern/tool-shape"]\n')
+        code, text = run(repo, CHECK_EXCHANGE, str(root))
+        expect("exchange/skill-missing", code, text, True, "FAIL lock-skill-missing", results)
+        # 4. The skill present, the entry is legal again.
+        write(root, f"{SKILLS_ROOT}/domain-pattern/tool-shape/SKILL.md", "# tool shape\n")
+        code, text = run(repo, CHECK_EXCHANGE, str(root))
+        expect("exchange/skill-legal", code, text, False, "", results)
+        # 5. A key that is present must still be a fingerprint.
+        write(root, "adhd.lock", entry + 'key = "not-a-fingerprint"\n')
+        code, text = run(repo, CHECK_EXCHANGE, str(root))
+        expect("exchange/key-shape", code, text, True, "FAIL lock-hash", results)
+
+def case_worker_machine(repo: Path, results: list[str]) -> None:
+    """The argument of the worker-file gate is a machine folder: the folder that
+    holds `models.toml` and the `workers` folder whose folders hold the worker
+    files. A folder with no `workers` folder is not a machine folder, and a
+    path that is not there is a machine holding no worker folder - which is
+    legal, because no project keeps a worker file of its own."""
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, "models.toml",
+              '[qwen-3-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
+              'thinking = true\ncost = "free"\n')
+        write(root, "workers/qwen-3-coder/WORKER.md",
+              "# Worker: Qwen3-Coder on the local server\nEndpoint: qwen-3-coder\n"
+              "Called: run `python modules/_entries/e_agent_worker.py dispatch --worker qwen` "
+              "with the task file path\n"
+              "Stamp: model = Qwen3-Coder-480B; tools = agent-worker tools v3; "
+              "boundary = allow list in the tool adapter; gets = the system text in the adapter\n"
+              "Probed: 2026-11-30, by run 20261130-1015\n\n"
+              "## Standing instructions\nOne file per task, stated by path.\n\n"
+              "## What it can do\nUnknown. No run has shown it yet.\n\n"
+              "## What it must be told\nUnknown. No run has shown it yet.\n\n"
+              "## What must not be trusted alone\nUnknown. No run has shown it yet.\n")
+        # 1. The machine folder as it stands: clean.
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/machine-clean", code, text, False, "", results)
+        # 2. The same folder with its `workers` folder removed: not a machine
+        #    folder, and the gate says so.
+        shutil.rmtree(root / "workers")
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/workers-missing", code, text, True, "FAIL workers-missing", results)
+        # 3. A machine folder that is not on this machine at all: one WARN line,
+        #    and clean.
+        code, text = run(repo, CHECK_WORKER_FILE, str(root / "no-such-machine"))
+        expect("check_worker_file/machine-folder-missing", code, text, False,
+               "WARN machine-folder-missing", results)
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -646,7 +1040,11 @@ def main(argv: list[str]) -> int:
              case_blueprint_gate,
              case_unrun_gate, case_suite_shape, case_gate_contract, case_leftover_placeholders,
              case_env_read_gate,
-             case_config_gate, case_gitignore_gate, case_exchange_gate)
+             case_config_gate, case_gitignore_gate, case_product_files_gate,
+             case_exchange_gate, case_task_file_gate, case_worker_file_gate, case_models_gate,
+             case_framework_set_gate,
+             case_land_module_gate, case_exchange_skills,
+             case_worker_machine)
     for fn in cases:
         fn(repo, results)
     for line in results:

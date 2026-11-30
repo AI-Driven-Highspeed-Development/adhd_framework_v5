@@ -1,0 +1,14 @@
+# The `endpoint-name` fixture: the endpoints of a machine, with one endpoint
+# named in a shape no other file can repeat. The fault is the table name below -
+# a capital letter and an underscore, where an endpoint name is lowercase
+# letters, digits and hyphens.
+
+[Qwen_Coder]
+# Which model answers here, as the endpoint itself names it.
+model_name = "Qwen3-Coder-480B"
+# How much the context holds, in tokens.
+context_tokens = 262144
+# Whether it can be told to reason.
+thinking = true
+# What one call costs the owner, in plain words.
+cost = "self-hosted server: electricity only, no per-call price"

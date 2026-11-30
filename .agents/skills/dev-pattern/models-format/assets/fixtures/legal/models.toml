@@ -1,0 +1,23 @@
+# The model list of one machine: every endpoint a main agent on it may call,
+# shared through git so every project on that machine reads the same list.
+# This fixture is a machine folder in the clean shape - a models.toml with one
+# table per endpoint, each carrying exactly the four keys the pattern fixes.
+
+# The endpoint's name, the short name a worker's `Endpoint:` line repeats:
+# lowercase letters, digits and hyphens.
+[qwen-coder]
+# Which model answers here, as the endpoint itself names it.
+model_name = "Qwen3-Coder-480B"
+# How much the context holds, in tokens.
+context_tokens = 262144
+# Whether it can be told to reason.
+thinking = true
+# What one call costs the owner, in plain words.
+cost = "self-hosted server: electricity only, no per-call price"
+
+# The list holds every endpoint the machine offers, not only the local one.
+[ministral-small]
+model_name = "Ministral 3 3B"
+context_tokens = 131072
+thinking = false
+cost = "pay-as-you-go, 0.01 EUR per million tokens in, 0.03 out"

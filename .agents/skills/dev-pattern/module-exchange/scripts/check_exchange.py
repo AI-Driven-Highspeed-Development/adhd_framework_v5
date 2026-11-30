@@ -14,7 +14,9 @@ FAIL labels:
   lock-path        an entry's path is not a module path under modules/
   lock-missing     an entry's path names no directory in the tree
   lock-stamp       an entry's stamp is not a framework stamp like v35
-  lock-hash        an entry's hash or key is not sha256 with 64 hex characters
+  lock-hash        an entry's hash is not sha256 with 64 hex characters, or the key it names is not
+  lock-skill-shape a skill an entry lists is not a skill folder path
+  lock-skill-missing  a skill an entry lists is not in the tree
   lock-wire        an entry's wires name a module the tree does not hold
   list-parse       a list.toml is not valid TOML
   list-shape       a list.toml holds keys other than [[module]] entries
@@ -38,7 +40,8 @@ STAMP_RE = re.compile(r"^v[0-9]+$")
 FINGERPRINT_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 MODULE_NAME_RE = re.compile(r"^[mxblc]_[a-z0-9_]+$")
 GROUPS = {"_libraries": "l_", "_contracts": "c_"}
-LOCK_KEYS = {"from", "path", "stamp", "hash", "key", "wires"}
+LOCK_KEYS = {"from", "path", "stamp", "hash", "key", "wires", "skills"}
+SKILL_PATH_RE = re.compile(r"^\.agents/skills/[a-z]+-(pattern|procedure)/[a-z0-9-]+$")
 LIST_KEYS = {"name", "says", "from", "version", "stamp", "key"}
 
 
@@ -80,7 +83,7 @@ def check_lock(root: Path, findings: list[str]) -> int:
         where = f"{rel} import {index}"
         for key in sorted(set(entry) - LOCK_KEYS):
             findings.append(f"FAIL lock-key {where}: unknown key '{key}' - remove it; "
-                            f"an entry holds from, path, stamp, hash, key and optional wires")
+                            f"an entry holds from, path, stamp and hash, and may hold key, wires and skills")
         path = entry.get("path")
         if not isinstance(path, str) or not module_path(path):
             findings.append(f"FAIL lock-path {where}: {path!r} is not a module path - "
@@ -95,10 +98,22 @@ def check_lock(root: Path, findings: list[str]) -> int:
                             f"stamp - write the charter stamp of the landing, like v36")
         for field in ("hash", "key"):
             value = entry.get(field)
+            if field == "key" and value is None:
+                continue  # a landing from a checkout the owner controls names no publisher
             if not isinstance(value, str) or not FINGERPRINT_RE.match(value.split(" - ")[0]):
                 findings.append(f"FAIL lock-hash {where}: {field} is not sha256 with 64 hex "
-                                f"characters - record the release hash and the publisher key "
-                                f"fingerprint in full")
+                                f"characters - record the release hash in full, and the publisher "
+                                f"key fingerprint when the entry names one")
+        skills = entry.get("skills", [])
+        if not isinstance(skills, list):
+            skills = [skills]
+        for skill in skills:
+            if not isinstance(skill, str) or not SKILL_PATH_RE.match(skill):
+                findings.append(f"FAIL lock-skill-shape {where}: skill {skill!r} is not a skill folder "
+                                f"path - write .agents/skills/<area>-pattern/<name>")
+            elif not (root / skill / "SKILL.md").is_file():
+                findings.append(f"FAIL lock-skill-missing {where}: skill {skill} is not in the tree - "
+                                f"land it with the module, or remove it from the entry")
         wires = entry.get("wires", [])
         if not isinstance(wires, list):
             wires = [wires]
