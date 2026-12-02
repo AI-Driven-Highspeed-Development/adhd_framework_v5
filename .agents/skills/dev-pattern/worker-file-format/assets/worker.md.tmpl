@@ -24,8 +24,14 @@
   `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py --enums`;
   a word that is not on one of them is a change to the framework, so ask before
   you write it. A pair is open until a later run under the same obstacle gives an
-  acceptable response, and `State: fixed, by run <id>` names that run; a stamp
-  change makes every pair open again. A type is ready when it has no open pair.
+  acceptable response, and `State: fixed, by run <id>` names that run; a pair whose
+  counter keeps the obstacle from ever occurring closes as `State: prevented, by runs
+  <id>, <id>, <id>`, naming the three runs of the type in a row that ended `landed`
+  or `reports` with the obstacle absent. A prevented pair names only a counter that
+  holds for every later dispatch once it is made, never one the main agent applies
+  afresh each time - the five it may not name are the `--enums` line `Per dispatch`.
+  A stamp change makes every pair open again. A type is ready when it has no open
+  pair, and a prevented pair is not an open pair.
   A section with nothing to record writes `- none recorded.` or `- none yet.` on a
   line of its own; it is never left blank. Run the pattern's gate,
   `check_worker_file.py`, on the machine folder after every run review.

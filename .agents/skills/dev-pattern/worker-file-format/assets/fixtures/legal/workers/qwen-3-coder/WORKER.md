@@ -28,3 +28,9 @@ Type: review
 Seen: run 20261130-163239-c583; asked for the file the brief named by path instead of guessing one
 Counter: name-paths
 State: fixed, by run 20261130-164012-77ab
+
+### over-budget -> narrows-silently
+Type: code edit
+Seen: run 20261201-094512-31f0; stopped at the round budget and shipped the smaller slice
+Counter: cap-report
+State: prevented, by runs 20261202-101142-8ac1, 20261203-092711-55de, 20261204-160233-9f20

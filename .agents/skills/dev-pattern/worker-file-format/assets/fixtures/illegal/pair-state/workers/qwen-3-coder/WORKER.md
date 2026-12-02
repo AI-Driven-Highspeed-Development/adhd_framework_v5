@@ -20,4 +20,4 @@ Probed: 2026-11-30, by run 20261130-163159-5d23
 Type: code edit
 Seen: run 20261130-161657-32e6; wrote a bundle price into price.py to make a stale test pass
 Counter: state-conflict-rule, land-on-hidden-check
-State: closed
+State: prevented, by runs 20261201-101542-4b71, 20261202-092711-6ce0

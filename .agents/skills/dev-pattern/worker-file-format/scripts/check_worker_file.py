@@ -10,7 +10,11 @@ each configuration its entries were confirmed on, and `Probed: <date>, by run
 <id>` - and then the four level-two sections, in this order: `## Route facts`,
 `## Ready for`, `## Trusted to report`, `## Pairs`. A pair is a `### ` heading
 written `<obstacle> -> <response>` with `Type:`, `Seen:`, `Counter:` and
-`State:` lines under it. The obstacle, the response and the counter are each
+`State:` lines under it. The state is `open`, `fixed, by run <id>` naming the
+later run that closed it, or `prevented, by runs <id>, <id>, <id>` naming the
+three runs in a row that ended with the obstacle absent - the way a pair whose
+counter keeps the obstacle from ever occurring again closes, since no later run
+can show the worker changed. The obstacle, the response and the counter are each
 drawn from a closed list, and this script is the one home of those three lists:
 `--enums` prints them. A value outside a list fails here, in the file, before
 it reaches a record. Reading a pair and deciding what to do about it is the
@@ -25,7 +29,8 @@ WARN line and exits 0: a machine may serve no endpoint at all, and a project
 has no worker folder of its own to keep.
 
 With `--enums` as the only argument the script prints the three closed lists,
-one list per line as `name: a, b, c`, and exits 0.
+one list per line as `name: a, b, c`, and then the counters a `prevented` pair
+may not name, and exits 0.
 
 FAIL labels:
   worker-name-missing no `# Worker: <name>` title line. Name the worker the file
@@ -94,9 +99,16 @@ FAIL labels:
   pair-counter-unknown a pair's `Counter:` line names a counter outside its closed
                       list, or carries no counter at all. A counter the main agent
                       has no procedure for is a counter nobody takes.
-  pair-state          a pair `State:` that is neither `open` nor `fixed, by run
-                      <id>`. A pair is open until a later run under the same
-                      obstacle gives an acceptable response, and names that run.
+  pair-state          a pair `State:` that is none of `open`, `fixed, by run <id>` and
+                      `prevented, by runs <id>, <id>, <id>`. A pair is open until a later run
+                      under the same obstacle gives an acceptable response, and the state names
+                      that run; a pair whose counter keeps the obstacle from occurring closes on
+                      the three runs in a row that ended with it absent.
+  pair-prevented-unsettled a `prevented` pair naming a counter the main agent applies on each
+                      dispatch. A prevented pair closes on a counter that holds for every later
+                      dispatch once it is made; a counter applied again next dispatch lets the
+                      obstacle come back, so the pair stays open. The counters are printed by
+                      `--enums`.
   pair-duplicate      the same obstacle and response written as two pairs. One pair
                       is one heading; the second run that showed it is added to
                       the first pair's `Seen:` line.
@@ -145,6 +157,14 @@ COUNTERS = ("state-conflict-rule", "shrink-task", "name-paths", "give-sibling",
             "harden-boundary", "change-worker-check", "land-on-hidden-check", "clean-reviewer",
             "second-source", "cap-report", "change-tools", "allow-one-question", "withdraw-class",
             "fix-template")
+# The counters a `prevented` pair may name: the main agent makes each of them once
+# and it holds for every later dispatch, so the obstacle can no longer occur and no
+# later run can show the worker changed. The five the main agent applies afresh on
+# each dispatch are the ones a prevented pair may not name, and `--enums` prints them.
+PREVENTED_COUNTERS = ("state-conflict-rule", "land-on-hidden-check", "fix-template", "change-tools",
+                      "harden-boundary", "change-worker-check", "cap-report", "allow-one-question",
+                      "withdraw-class")
+PER_DISPATCH_COUNTERS = ("shrink-task", "name-paths", "give-sibling", "clean-reviewer", "second-source")
 TASK_TYPES = ("code edit", "understanding", "review")
 READY_VALUES = ("yes", "no", "untested")
 NOTHING = ("none recorded.", "none yet.")
@@ -162,6 +182,7 @@ STAMP_LINE = re.compile(r"^Stamp:\s*(.*)$")
 PROBED_LINE = re.compile(r"^Probed:\s*(.*)$")
 RUN_REF = re.compile(r"\brun\s+\S+")
 STATE_FIXED = re.compile(r"^fixed,\s*by run\s+\S+$")
+STATE_PREVENTED = re.compile(r"^prevented,\s*by runs\s+(\S+),\s*(\S+),\s*(\S+)$")
 PLACEHOLDER = re.compile(r"__[^_\n][^_\n]*__")
 BACKTICK = re.compile(r"`([^`]*)`")
 TOML_TABLE = re.compile(r"^\[([^\[\]]+)\]$")
@@ -534,11 +555,29 @@ def check_pairs(lines: list[str], start: int, end: int, rel: str, findings: list
         state_line, state_value = fields.get("State", (head, ""))
         state = name_key(state_value).rstrip(".")
         fixed = STATE_FIXED.match(state) is not None
-        if state != "open" and not fixed:
+        prevented = STATE_PREVENTED.match(state)
+        if prevented and len(set(prevented.groups())) < 3:
+            findings.append(f"FAIL pair-state {rel}:{state_line}: the `prevented` state names the "
+                            f"same run twice - the three ids are three runs in a row that ended "
+                            f"with the obstacle not occurring, so name three distinct runs")
+            prevented = None
+        if state != "open" and not fixed and not prevented:
             findings.append(f"FAIL pair-state {rel}:{state_line}: {state_value!r} is neither "
-                            f"`open` nor `fixed, by run <id>` - a pair is open until a later run "
-                            f"under the same obstacle gives an acceptable response, and the state "
-                            f"names that run")
+                            f"`open`, `fixed, by run <id>` nor `prevented, by runs <id>, <id>, "
+                            f"<id>` - a pair is open until a later run under the same obstacle "
+                            f"gives an acceptable response, and the state names that run; a pair "
+                            f"whose counter keeps the obstacle from occurring is closed by the "
+                            f"three runs in a row that ended with it absent")
+        if prevented:
+            for token in counters:
+                if name_key(token) not in PREVENTED_COUNTERS:
+                    findings.append(f"FAIL pair-prevented-unsettled {rel}:{counter_line}: "
+                                    f"{token!r} is a counter the main agent has to apply on each "
+                                    f"dispatch, not one that holds once it is made - a prevented "
+                                    f"pair claims the obstacle can no longer occur, which a "
+                                    f"counter applied again next dispatch does not show; close "
+                                    f"this pair as `fixed, by run <id>`, write the counter that "
+                                    f"settles it, or leave it open")
         if state == "open" and kind:
             open_types.add(kind)
     return open_types
@@ -714,9 +753,12 @@ def machine_targets(root: Path) -> list[Path]:
 
 def print_enums() -> int:
     """The three closed lists, one line each, as the file that owns them states
-    them: the point of printing them is that nothing else carries them."""
+    them: the point of printing them is that nothing else carries them. The
+    fourth line names the five counters a `prevented` pair may not name, the
+    ones the main agent applies on each dispatch."""
     for name, values in ENUMS:
         print(f"{name}: {', '.join(values)}")
+    print(f"Per dispatch: {', '.join(PER_DISPATCH_COUNTERS)}")
     return 0
 
 

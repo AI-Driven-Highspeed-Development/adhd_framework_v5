@@ -13,7 +13,7 @@ description: >
   dispatch card and its record rules write into.
 metadata:
   category: dev-pattern
-  version: "5"
+  version: "6"
   requires: ""
   gates: check_worker_file
   applies-to: ".agents/delegate/*/WORKER.md"
@@ -87,7 +87,7 @@ Counter: state-conflict-rule, land-on-hidden-check
 State: open
 ```
 
-`Type:` names the task type the pair was seen under - one of the three. `Seen:` names a run id and, after it, what the worker met and what it did. `Counter:` lists what the main agent does the next time, and `State:` is `open` or `fixed, by run <id>`, the id of the later run that, under the same obstacle, gave an acceptable response.
+`Type:` names the task type the pair was seen under - one of the three. `Seen:` names a run id and, after it, what the worker met and what it did. `Counter:` lists what the main agent does the next time, and `State:` is `open`, `fixed, by run <id>` - the id of the later run that, under the same obstacle, gave an acceptable response - or `prevented, by runs <id>, <id>, <id>`, the three run ids of the three runs in a row that ended with the obstacle absent.
 
 **The obstacle, the response and the counter come from three closed lists.** The gate prints them, and this file does not copy them:
 
@@ -98,6 +98,8 @@ python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.
 A value outside a list is a change to the framework, not a filing decision: the lists are what the dispatch card, the review's two questions and the entry's `card` command all read, so a fourth word in one of them is a change to all three, and it is asked about first. The lists are written once, in the gate, and nowhere else.
 
 **A pair is filed after it has been seen twice**, unless the one sighting was severe enough to act on; the second sighting is added to the first pair's `Seen:` line, never as a second pair of the same obstacle and response, which the gate fails. A pair is deleted only when the obstacle can no longer occur - a tool that now blocks it, a boundary that now stops it.
+
+**A pair whose counter settles the obstacle closes as prevented.** `State: prevented, by runs <id>, <id>, <id>` names the three runs of the same task type in a row that ended landed or reports with the counter in place and the obstacle absent. It is written for a counter that holds for every later dispatch once it is made - a rule written into the state file, a check that now lands on the hidden case, a template that no longer leaves the choice open - and never for a counter the main agent has to apply afresh on each dispatch, since the obstacle comes back the moment it is not applied; the gate prints the five a prevented pair may not name on the `--enums` line `Per dispatch:`. A pair left open after the third such run is a pair that can never be shown fixed: the obstacle no longer occurs, so no later run has a response to name. A prevented pair is not an open pair, so it does not hold a task type's readiness.
 
 **A section with nothing to record writes that in one line.** `- none recorded.` for a section with nothing to say yet, `- none yet.` for one a run has looked at and found empty. A heading over an empty body is a silence, and a silence is the shape of a section nobody looked at; the line is the cheapest way to say the runs so far found nothing.
 
@@ -127,7 +129,8 @@ Caught by `check_worker_file`, each as a FAIL line naming its line:
 - `pair-type-unknown` - a pair with no `Type:` line, or one naming a task type outside the three.
 - `pair-seen-missing` - a pair with no `Seen:` line carrying a `run <id>`. A pair no run showed is a guess about a worker.
 - `pair-counter-unknown` - a `Counter:` naming a counter outside its list, or naming none. A counter no procedure takes is a counter written in the wrong file.
-- `pair-state` - a state that is neither `open` nor `fixed, by run <id>`. A pair is open until a later run under the same obstacle gives an acceptable response, and the state names that run.
+- `pair-state` - a state that is none of `open`, `fixed, by run <id>` and `prevented, by runs <id>, <id>, <id>`. A pair is open until a later run under the same obstacle gives an acceptable response, and the state names that run; a prevented state names three different runs in a row.
+- `pair-prevented-unsettled` - a `prevented` pair naming a counter the main agent has to apply on each dispatch. A prevented pair closes on a counter that holds for every later dispatch once it is made; the five applied each time are printed by `--enums` on the line `Per dispatch:`.
 - `pair-duplicate` - the same obstacle and response as two pairs. Add the new run to the first pair's `Seen:` line.
 - `workers-missing` - the folder the gate was given holds no `workers` folder. The argument is a machine folder, the folder holding `workers` and `models.toml`, not a project folder and not a worker folder. Create the `workers` folder and the worker folder under it, following `author-delegate`; a machine folder with no workers folder is a machine filing nothing it learns.
 
@@ -135,6 +138,7 @@ Review's job:
 
 - A pair filed from one sighting. The gate counts one sighting as a pair; the pattern asks for two, and only the run records show whether the second came.
 - A `State: fixed` naming no run, or naming the run that first showed the pair. Only a later run under the same obstacle can close a pair.
+- A pair closed as `prevented` on fewer than three clean runs of the same type, or on a counter the main agent applies on each dispatch. The three runs in a row are the evidence the obstacle is gone; one clean run shows a good day, not a closed pair.
 - A pair whose obstacle is a lesson about the *task* rather than about this worker. It belongs in the next task file, or in the template every brief is copied from.
 - A `## Ready for` line written from a hunch. Readiness follows from the open pairs of that type; the pairs are the evidence, and the gate only checks the arithmetic.
 - A stamp written from memory. The four parts are copied from what the run was sent with: the instance config, the module's own names for its tools, the adapter's boundary, the model named in the endpoint's table.
@@ -151,6 +155,6 @@ Review's job:
 
 ## DONE means
 - `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py "$HOME/.config/adhd"` exits 0,
-- `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py --enums` prints the three closed lists and exits 0,
+- `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py --enums` prints the three closed lists and the five counters a `prevented` pair may not name, and exits 0,
 - `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py .agents/skills/dev-pattern/worker-file-format/assets/fixtures/legal` exits 0, and
 - the diff shows none of the review-only Smells above.
