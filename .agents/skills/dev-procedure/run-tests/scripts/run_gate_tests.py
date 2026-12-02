@@ -744,77 +744,65 @@ def case_exchange_gate(repo: Path, results: list[str]) -> None:
     expect("check_exchange/real-repo-clean", code, text, False, "", results)
 
 
+def _each_fault(repo: Path, gate: str, tree: Path, prefix: str, results: list[str]) -> None:
+    """Every folder under an illegal fixture tree is named for the one label it plants: the gate must fail
+    there, for that label and for no other. A fixture that trips a second label tests two rules at once."""
+    for folder in sorted(tree.iterdir()):
+        if not folder.is_dir():
+            continue
+        code, text = run(repo, gate, str(folder))
+        labels = sorted({line.split()[1] for line in text.splitlines() if line.startswith("FAIL ")})
+        if code != 1 or labels != [folder.name]:
+            results.append(f"FAIL gate-test {prefix}/{folder.name}: exit {code}, labels {labels}; a fixture "
+                           "named for a label must fail for that label alone")
+
+
 def case_task_file_gate(repo: Path, results: list[str]) -> None:
-    code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "illegal"))
-    for name, needle in (
-            ("repository-missing", "FAIL repository-missing"),
-            ("slot-missing", "FAIL slot-missing"),
-            ("slot-order", "FAIL slot-order"),
-            ("slot-empty", "FAIL slot-empty"),
-            ("pointer-missing", "FAIL pointer-missing"),
-            ("placeholder", "FAIL placeholder")):
-        expect(f"check_task_file/{name}", code, text, True, needle, results)
+    """The task file gate: the legal fixture passes, each illegal folder fails on exactly its own label,
+    and the repository is clean."""
     code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "legal"))
     expect("check_task_file/clean-fixture", code, text, False, "", results)
+    _each_fault(repo, CHECK_TASK_FILE, repo / TASK_FIXTURES / "illegal", "check_task_file", results)
     code, text = run(repo, CHECK_TASK_FILE, str(repo))
     expect("check_task_file/real-repo-clean", code, text, False, "", results)
 
 
+A_RECORD = ("# Worker: {name}\nEndpoint: qwen-coder\nCalled: {called}\n"
+            "Stamp: model = Qwen3-Coder-480B; tools = as the harness defines, unchecked; boundary = as the "
+            "harness defines, unchecked; gets = as the harness defines, unchecked\n{probed}\n\n"
+            "## Route facts\n- none recorded.\n\n"
+            "## Ready for\n- code edit: untested\n- understanding: untested\n- review: untested\n\n"
+            "## Trusted to report\n- none yet.\n\n"
+            "## Pairs\n- none yet.\n")
+
+
 def case_worker_file_gate(repo: Path, results: list[str]) -> None:
-    """The gate is pointed at a machine folder - the folder that holds
-    `models.toml` and the `workers` folder - so each fixture is one machine
-    folder holding one worker folder with one planted fault, and is run on its
-    own: a folder named for a label must fail for that label and no other.
-    The one fixture with no worker folder at all is `workers-missing`: it plants
-    the fault in the machine folder itself."""
-    labels = ("worker-name-missing", "endpoint-missing", "called-missing", "stamp-incomplete",
-              "stamp-twice", "probe-missing", "endpoint-unknown", "standing-missing",
-              "section-silent", "entry-evidence", "entry-action", "entry-confirmed",
-              "section-name", "shared-left", "workers-missing")
-    for name in labels:
-        code, text = run(repo, CHECK_WORKER_FILE, str(repo / WORKER_FIXTURES / "illegal" / name))
-        expect(f"check_worker_file/{name}", code, text, True, f"FAIL {name} ", results)
-        # One fault, named once and for nothing else: a fixture that also trips
-        # a second label is a fixture that tests two rules at once, and the
-        # green run of its neighbour would hide the second one.
-        foreign = [line for line in text.splitlines()
-                   if line.startswith("FAIL ") and not line.startswith(f"FAIL {name} ")]
-        if foreign:
-            results.append(f"FAIL gate-test check_worker_file/{name}: the fixture is clean but "
-                           f"for its one fault, and the gate named a second one:\n"
-                           + "\n".join(foreign))
+    """The gate is pointed at a machine folder - the folder that holds `models.toml` and the `workers`
+    folder - so each fixture is one machine folder holding one worker folder with one planted fault."""
     code, text = run(repo, CHECK_WORKER_FILE, str(repo / WORKER_FIXTURES / "legal"))
     expect("check_worker_file/clean-fixture", code, text, False, "", results)
-    # A worker the harness defines writes the three parts the harness owns as
-    # `as the harness defines, unchecked`, and the model part with the name the
-    # machine's models.toml states for its endpoint; a worker opened and never
-    # run writes `Probed: not yet`. Assembled in temp, so no copy of the
-    # pattern's legal fixture is committed and no home folder is written to.
+    _each_fault(repo, CHECK_WORKER_FILE, repo / WORKER_FIXTURES / "illegal", "check_worker_file", results)
+    code, text = run(repo, CHECK_WORKER_FILE, "--enums")
+    expect("check_worker_file/enums", code, text, False, "Counter: ", results)
+    # A worker the harness defines writes the three parts the harness owns as `as the harness defines,
+    # unchecked`, the model part with the name the machine's models.toml states for its endpoint, and a
+    # record opened and never run writes `Probed: not yet`. Assembled in temp, so no home folder is written to.
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "models.toml",
               '[qwen-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
               'thinking = true\ncost = "free"\n')
         write(root, "workers/harness/WORKER.md",
-              "# Worker: code_reviewer of the harness\nEndpoint: qwen-coder\n"
-              "Called: the harness's own `code_reviewer` subagent, dispatched by name\n"
-              "Stamp: model = Qwen3-Coder-480B; tools = as the harness defines, "
-              "unchecked; boundary = as the harness defines, unchecked; gets = as the harness "
-              "defines, unchecked\nProbed: not yet\n\n"
-              "## Standing instructions\nThe standing instructions of `code_reviewer` are its own; "
-              "none is sent with the task.\n\n"
-              "## What it can do\nUnknown. No run has shown it yet.\n\n"
-              "## What it must be told\nUnknown. No run has shown it yet.\n\n"
-              "## What must not be trusted alone\nUnknown. No run has shown it yet.\n")
+              A_RECORD.format(name="code_reviewer", called="the harness's own `code_reviewer` subagent",
+                              probed="Probed: not yet"))
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/harness-stamp-and-not-yet", code, text, False, "", results)
-        # The machine folder holds no `models.toml`: the endpoint names are the
-        # models gate's to check, so the worker files are checked for shape and
-        # the gate says in a WARN line that it skipped the names.
+        # The machine folder holds no `models.toml`: the endpoint names are the models gate's to check, so
+        # the records are checked for shape and the gate says in a WARN line that it skipped the names.
         (root / "models.toml").unlink()
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
-        expect("check_worker_file/no-models-file-warns", code, text, False,
-               "WARN endpoint-tables-missing", results)
+        expect("check_worker_file/no-models-file-warns", code, text, False, "WARN endpoint-tables-missing",
+               results)
 
 
 def case_models_gate(repo: Path, results: list[str]) -> None:
@@ -1002,19 +990,11 @@ def case_worker_machine(repo: Path, results: list[str]) -> None:
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "models.toml",
-              '[qwen-3-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
+              '[qwen-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
               'thinking = true\ncost = "free"\n')
         write(root, "workers/qwen-3-coder/WORKER.md",
-              "# Worker: Qwen3-Coder on the local server\nEndpoint: qwen-3-coder\n"
-              "Called: run `python modules/_entries/e_agent_worker.py dispatch --worker qwen` "
-              "with the task file path\n"
-              "Stamp: model = Qwen3-Coder-480B; tools = agent-worker tools v3; "
-              "boundary = allow list in the tool adapter; gets = the system text in the adapter\n"
-              "Probed: 2026-11-30, by run 20261130-1015\n\n"
-              "## Standing instructions\nOne file per task, stated by path.\n\n"
-              "## What it can do\nUnknown. No run has shown it yet.\n\n"
-              "## What it must be told\nUnknown. No run has shown it yet.\n\n"
-              "## What must not be trusted alone\nUnknown. No run has shown it yet.\n")
+              A_RECORD.format(name="qwen-3-coder", called="the entry `e_agent_worker`, by name",
+                              probed="Probed: 2026-11-30, by run 20261130-1015"))
         # 1. The machine folder as it stands: clean.
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/machine-clean", code, text, False, "", results)

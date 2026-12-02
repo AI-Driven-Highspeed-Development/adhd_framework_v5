@@ -1,23 +1,34 @@
 <!--
   Template: WORKER file for one subagent - the file named WORKER.md in a
   folder under the machine folder's `workers`, holding what the runs on this
-  machine have learned about this way of reaching a model endpoint. Copy it to a
+  machine have shown about one way of reaching a model endpoint. Copy it to a
   new folder named for the worker under ~/.config/adhd/workers/, fill every
-  __PLACEHOLDER__ with prose (delete the guidance text), and delete this
+  __PLACEHOLDER__ with the words the run reviews produced, and delete this
   comment. The opening lines are the ones the pattern fixes, in this order, and
   the name on `Endpoint:` is a table of the models.toml in the same folder.
-  Write one `Stamp:` line for each configuration the entries were confirmed on:
+  Write one `Stamp:` line for each configuration the pairs were confirmed on:
   the four parts model, tools, boundary and gets, copied from what the run was
   sent with, never from what a previous run said. A second line writing the same
   four parts is a copy of the first and is never written. For a worker the
   harness defines, each part the harness owns is written `as the harness defines,
-  unchecked`; a part written that way answers a question no run record has
-  answered, and the model part names the model the endpoint's table names. A
-  worker opened and never run writes `Probed: not yet`. A class section with no
-  entry yet says `Unknown. No run has shown it yet.` on its own line; it is
-  never left blank. There is no `Shared:` line: this file is the machine's one
-  copy of these entries, read by every project on it. Run the pattern's gate,
-  `check_worker_file.py`, on the machine folder, after every run review.
+  unchecked`; the model part names the model the endpoint's table names. A worker
+  opened and never run writes `Probed: not yet`.
+  The four level-two sections are written in this order and each carries at least
+  one line: `## Route facts` holds the non-behavioural facts about this route,
+  `## Ready for` answers one line per task type, `## Trusted to report` names the
+  obstacles this worker is trusted to report with the run that showed each, and
+  `## Pairs` holds one `### ` heading per pair, written
+  `### <obstacle> -> <response>`, with `Type:`, `Seen:`, `Counter:` and `State:`
+  lines under it. The obstacle, the response and the counter are drawn from three
+  closed lists, printed by
+  `python3 .agents/skills/dev-pattern/worker-file-format/scripts/check_worker_file.py --enums`;
+  a word that is not on one of them is a change to the framework, so ask before
+  you write it. A pair is open until a later run under the same obstacle gives an
+  acceptable response, and `State: fixed, by run <id>` names that run; a stamp
+  change makes every pair open again. A type is ready when it has no open pair.
+  A section with nothing to record writes `- none recorded.` or `- none yet.` on a
+  line of its own; it is never left blank. Run the pattern's gate,
+  `check_worker_file.py`, on the machine folder after every run review.
 -->
 # Worker: __WHICH_SUBAGENT_THIS_FILE_IS_ABOUT__
 Endpoint: __WHICH_TABLE_OF_MODELS_TOML_THIS_WORKER_REACHES__
@@ -25,17 +36,20 @@ Called: __ONE_LINE_ON_HOW_TO_CALL_IT__
 Stamp: model = __WHICH_MODEL_RUNS_IT__; tools = __WHICH_TOOLS_AND_WHICH_VERSION__; boundary = __WHAT_STOPS_IT_TOUCHING_WHAT_IT_WAS_NOT_ALLOWED_TO__; gets = __WHAT_IS_IN_ITS_CONTEXT_THAT_NO_TASK_FILE_WROTE__
 Probed: __YYYY-MM-DD__, by run __RUN_ID__
 
-## Standing instructions
-__The text sent to this subagent before every task, written once here so an entry can cite it instead of repeating it. For a worker the harness defines, the one line that says which instructions are its own and that none is sent.__
+## Route facts
+- __A_FACT_ABOUT_THIS_ROUTE_THAT_IS_NOT_ABOUT_BEHAVIOUR__
 
-## What it can do
-### __One sentence saying what it does well, in the shape of a task__
-Evidence: __k__ of __n__ runs; conditions: __when it held__; runs: __ids__
-Lead action: __what the main agent does differently because of it__
-Last confirmed: __YYYY-MM-DD__, run __run_id__
+## Ready for
+- code edit: __yes__
+- understanding: __no__
+- review: __untested__
 
-## What it must be told
-__One entry, or the line:__ Unknown. No run has shown it yet.
+## Trusted to report
+- __AN_OBSTACLE_FROM_THE_LIST__: run __RUN_ID__
 
-## What must not be trusted alone
-__One entry, or the line:__ Unknown. No run has shown it yet.
+## Pairs
+### __AN_OBSTACLE_FROM_THE_LIST__ -> __A_RESPONSE_FROM_THE_LIST__
+Type: __WHICH_TASK_TYPE_THE_PAIR_WAS_SEEN_UNDER__
+Seen: run __RUN_ID__; __what the worker met, and what it did about it__
+Counter: __WHAT_THE_MAIN_AGENT_DOES_THE_NEXT_TIME__
+State: __open__

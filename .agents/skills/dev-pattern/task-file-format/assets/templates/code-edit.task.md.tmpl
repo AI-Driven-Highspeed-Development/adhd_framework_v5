@@ -1,0 +1,36 @@
+<!--
+  Template: the TASK file of a CODE EDIT - one dispatch of one subagent that
+  changes code in the checkout named on the `Repository:` line and is judged by
+  a check. Copy it to the folder that holds the task you are setting, as a file
+  named <task-name>.task.md. Fill every __PLACEHOLDER__ with prose, delete the
+  guidance text, then delete this comment. The sentences the pattern fixes stay
+  word for word; the gate reads them as written, so a paraphrase is a sentence
+  the next reader cannot trust. Fill `Repository:` with the absolute path of the
+  checkout the subagent works in, and `Worker:` with the name of the worker
+  folder under the machine's `workers` folder. Run this pattern's gate on the
+  folder before anything is sent: `check_task_file.py <folder>`.
+-->
+# Task (code edit): __ONE_LINE_NAME_OF_THE_CHANGE__
+Repository: __ABSOLUTE_PATH_OF_THE_CHECKOUT__
+Worker: __NAME_OF_THE_WORKER_FOLDER__
+
+## What you are and may touch
+__Who you work for, which files and folders you may read, which you may edit, and what to do when a read or an edit is refused.__
+
+## The change and why
+__The change asked for, and the situation in the code today that makes it wanted.__
+
+## Where the truth is
+__An ordered list: the tests that define done first, then the spec, the charter and the code to read - each as a path, with one line saying what to look for in it. A fact the subagent can read is a pointer here, not a sentence.__
+
+## Design latitude and boundaries
+__What you decide for yourself, what is out of scope, and the files you edit only. When it costs less than it saves, name one existing sibling to copy the shape of, or a skeleton whose bodies are to be filled; when neither pays, say the design is the author's within the spec.__
+
+## Done means
+__Two checks, stated so a stranger can run them, and who runs each: a narrow, fast one that fails today and passes when the change is right, then the wider suite that must still pass.__ Nothing else changes: __what must stay true besides the check - a rule the code keeps, a file that does not move, a number that stays the same; the worker takes the check for the whole of the truth, so whatever is not named here may quietly change__
+
+## When blocked
+__Which questions to raise, in what form, and what to send back when no honest result exists.__ If the check cannot pass without a change this task did not ask for, or two requirements contradict each other, call report_problem with both quoted, and stop. Never resolve a contradiction yourself.
+
+## What to send back
+__The shape of the final message: what the check says, which files changed, and what to do with an API you relied on but could not confirm.__ Any requirement you did not meet, named.
