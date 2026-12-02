@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-12-02 12:54_
+_generated: 2026-12-02 12:55_
 
 ## Modules
 

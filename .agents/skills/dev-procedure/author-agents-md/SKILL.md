@@ -41,6 +41,7 @@ It also covers the framework set: the charter block plus the two skill folders t
   3. Regenerate `REGISTRY.md` and `.gitignore` with their generators.
   4. Run the whole gate suite. Green: commit, holding only the set and what the generators rewrote. Red: stop and hand the FAIL list to the owner - an old project may need its own modules restructured for the new gates, and that is the owner's change to order, never the upgrade's to make.
   5. A project whose own copy of this skill is older than the seed's is upgraded by reading this skill from the seed checkout and following it against the project's path.
+- **The suite is red on the two gates that read the machine folder after an upgrade.** `check_models.py` and `check_worker_file.py` read `~/.config/adhd`, and a record there in an older shape fails them. Pull the machine folder first: that is a fault of the folder and not of the project, and nothing in the project is changed for it.
 - **Never copy one framework file into a project on its own.** The stamp and the hash move together with the set, so a block without its skills, or a skill without its stamp, fails the set check until the rest of the set arrives.
 - **A module with no code of its own** - one that only groups child modules - still gets a full charter.
 
