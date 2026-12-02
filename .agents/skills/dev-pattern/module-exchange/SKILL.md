@@ -8,7 +8,7 @@ description: >
   to another repository, or landing one from elsewhere into modules/.
 metadata:
   category: dev-pattern
-  version: "3"
+  version: "5"
   requires: ""
   gates: check_exchange
   applies-to: "adhd.lock, modules/**/list.toml"
@@ -40,7 +40,7 @@ wires = ["modules/_libraries/l_pikmax"]
 - **`skills` names the pattern skills that land with the subtree**, each a skill folder path. A pattern is bound to a subtree when its `applies-to` matches a file inside it, so a project that takes part of a product takes that part's patterns and no others.
 - **`key` is absent for a landing from a checkout the owner controls**, where the commit named in `from` pins the content. It is present for a release from another publisher, which the landing tool refuses until signature checking is built.
 
-**A landing from a checkout** is made by `land_module.py`, the tool of [create-module](../../dev-procedure/create-module): it copies the subtree and the skills bound to it, writes the entry and adds one hook line per gate a landed skill names. Its check, which the commit hook runs, fails when the copy on disk is not the hash in its entry, or when a bound skill is missing or unlisted.
+**A landing from a checkout** is made by `land_module.py`, the tool of [create-module](../../dev-procedure/create-module): it copies the subtree and the skills bound to it, writes the entry and adds one hook line per gate a landed skill names. Its check, which the commit hook runs, fails when the copy on disk is not the hash in its entry, or when a bound skill is missing or unlisted. An entry is landed the same way, as the one file it is: `modules/_entries/e_<name>.py` has no charter, so there is nothing else to take.
 
 **A published release is a signed subtree closure plus a manifest.** The manifest travels beside the subtree, never sits in this repository, and review checks it against the artifact it accompanies:
 

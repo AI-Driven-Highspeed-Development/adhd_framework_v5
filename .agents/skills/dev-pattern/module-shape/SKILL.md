@@ -8,7 +8,7 @@ description: >
   warnings note, or a place the module writes files while it runs.
 metadata:
   category: dev-pattern
-  version: "3"
+  version: "4"
   requires: ""
   gates: verify_modules
   applies-to: "modules/**"

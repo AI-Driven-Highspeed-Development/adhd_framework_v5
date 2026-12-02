@@ -1009,6 +1009,38 @@ def case_worker_machine(repo: Path, results: list[str]) -> None:
         expect("check_worker_file/machine-folder-missing", code, text, False,
                "WARN machine-folder-missing", results)
 
+def case_land_entry(repo: Path, results: list[str]) -> None:
+    """An entry is one file with no charter. It is landed as the file it is, pinned by its hash, and a hand
+    edit of it fails the check; a file of another name under _entries/ is refused."""
+    with tempfile.TemporaryDirectory() as source_td, tempfile.TemporaryDirectory() as target_td:
+        source, target = Path(source_td), Path(target_td)
+        subprocess.run(["git", "init", "-q", str(source)], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "--allow-empty", "-m", "init"], check=True)
+        write(source, "modules/_entries/e_small.py", "VALUE = 1\n")
+        write(source, "modules/_entries/not_an_entry.py", "VALUE = 2\n")
+        subprocess.run(["git", "-C", str(source), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "-m", "source"], check=True)
+        write(target, "AGENTS.md", "# target\n\n<!-- adhd:framework-charter v40 | verbatim framework block -->\n"
+              "Block.\n<!-- /adhd:framework-charter -->\n")
+        code, text = run(repo, LAND_MODULE, str(source), "pin", "modules/_entries/e_small.py")
+        expect("land_module/pin-entry", code, text, False, "skills = []", results)
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source),
+                         "modules/_entries/not_an_entry.py")
+        expect("land_module/entry-refused", code, text, True, "REFUSED", results)
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_entries/e_small.py")
+        expect("land_module/entry-landed", code, text, False, "landed modules/_entries/e_small.py", results)
+        if not (target / "modules/_entries/e_small.py").is_file() or \
+                (target / "modules/_entries/e_small.py").read_text() != "VALUE = 1\n":
+            results.append("FAIL gate-test land_module/entry-content: the entry did not arrive as the file it is")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("land_module/entry-clean", code, text, False, "", results)
+        write(target, "modules/_entries/e_small.py", "VALUE = 99\n")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("land_module/entry-edited", code, text, True, "FAIL lock-content", results)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -1023,7 +1055,7 @@ def main(argv: list[str]) -> int:
              case_config_gate, case_gitignore_gate, case_product_files_gate,
              case_exchange_gate, case_task_file_gate, case_worker_file_gate, case_models_gate,
              case_framework_set_gate,
-             case_land_module_gate, case_exchange_skills,
+             case_land_module_gate, case_land_entry, case_exchange_skills,
              case_worker_machine)
     for fn in cases:
         fn(repo, results)

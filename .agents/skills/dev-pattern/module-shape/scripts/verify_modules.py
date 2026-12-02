@@ -67,7 +67,7 @@ ROOT_HEADING = "### Root names"
 # carries that the picture also names: the human README and gitignore.
 FRAMEWORK_ROOT = frozenset({
     "AGENTS.md", "REGISTRY.md", "README.md", ".gitignore",
-    ".githooks", ".github", ".agents", "modules", "blueprints", "project",
+    ".githooks", ".github", ".agents", "modules", "blueprints", "project", "adhd.lock",
 })
 # Used only when this tree is not a git repo, so a local environment still
 # does not have to be declared. Inside a repo, gitignore is the authority.

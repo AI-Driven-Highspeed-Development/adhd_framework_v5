@@ -11,8 +11,9 @@ FAIL labels:
   lock-parse       adhd.lock is not valid TOML
   lock-shape       adhd.lock holds keys other than [[import]] entries
   lock-key         an entry carries an unknown key
-  lock-path        an entry's path is not a module path under modules/
-  lock-missing     an entry's path names no directory in the tree
+  lock-path        an entry's path is not a module path under modules/, or an entry file
+                    modules/_entries/e_<name>.py
+  lock-missing     an entry's path names nothing in the tree
   lock-stamp       an entry's stamp is not a framework stamp like v35
   lock-hash        an entry's hash is not sha256 with 64 hex characters, or the key it names is not
   lock-skill-shape a skill an entry lists is not a skill folder path
@@ -51,6 +52,9 @@ def module_path(path: str) -> bool:
     parts = path.strip("/").split("/")
     if len(parts) < 2 or parts[0] != "modules":
         return False
+    if parts[1] == "_entries":
+        # An entry is one file under modules/_entries/, named e_<name>.py; it has no directory.
+        return len(parts) == 3 and bool(re.match(r"e_[a-z0-9_]+\.py$", parts[2]))
     if parts[1] in GROUPS:
         return len(parts) == 3 and parts[2].startswith(GROUPS[parts[1]]) \
             and bool(MODULE_NAME_RE.match(parts[2]))
@@ -88,8 +92,9 @@ def check_lock(root: Path, findings: list[str]) -> int:
         if not isinstance(path, str) or not module_path(path):
             findings.append(f"FAIL lock-path {where}: {path!r} is not a module path - "
                             f"write modules/<m_name>/... where every part is a module name, or "
-                            f"modules/_libraries/<l_name> or modules/_contracts/<c_name>")
-        elif not (root / path).is_dir():
+                            f"modules/_libraries/<l_name> or modules/_contracts/<c_name>, or the one file "
+                            f"of an entry, modules/_entries/e_<name>.py")
+        elif not (root / path).exists():
             findings.append(f"FAIL lock-missing {where}: {path} is not in the tree - either "
                             f"land the subtree at the pinned path or remove the entry")
         stamp = entry.get("stamp")

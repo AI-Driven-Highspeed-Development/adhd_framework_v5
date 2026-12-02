@@ -52,6 +52,8 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _tree_files(root: Path) -> list[Path]:
+    if root.is_file():  # an entry is one file, and a file holds no tree
+        return [root]
     return sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
                   and p.suffix != ".pyc" and not SKIP_DIRS.intersection(p.parts))
 
@@ -67,6 +69,10 @@ def tree_hash(root: Path) -> str:
 
 
 def _is_module(path: Path) -> bool:
+    """A module is a directory with its charter. An entry is the other thing that can be landed: one file,
+    modules/_entries/e_<name>.py, which has no charter because it is one file."""
+    if path.is_file():
+        return path.parent.name == "_entries" and path.name.startswith("e_") and path.suffix == ".py"
     return path.is_dir() and path.name.startswith(MODULE_PREFIXES) and (path / "AGENTS.md").is_file()
 
 
@@ -111,7 +117,7 @@ def check(repo: Path) -> list[str]:
         if entry.get("key"):
             findings.append(f"FAIL lock-signed {where}: the entry names a publisher key and signature checking is "
                             "not built - a landed release from another publisher waits for it")
-        if not isinstance(path, str) or not (repo / path).is_dir():
+        if not isinstance(path, str) or not (repo / path).exists():
             continue  # check_exchange names a path that is not in the tree
         held = tree_hash(repo / path)
         if entry.get("hash") != held:
@@ -171,7 +177,8 @@ def land(target: Path, source: Path, module: Path, wires: list[str], update: boo
     """Returns what to print and the exit code. Nothing is written unless every check passes."""
     rel = module.relative_to(source).as_posix()
     if not _is_module(module):
-        return [f"REFUSED: {rel} in the source is not a module directory with its own AGENTS.md"], 1
+        return [f"REFUSED: {rel} in the source is neither a module directory with its own AGENTS.md nor an "
+                "entry file under modules/_entries/"], 1
     if _git(source, "status", "--porcelain", "--", rel):
         return ["REFUSED: the subtree has uncommitted changes in the source - commit them before a landing"], 1
     dest = target / rel
@@ -193,14 +200,18 @@ def land(target: Path, source: Path, module: Path, wires: list[str], update: boo
             return [f"REFUSED: {skill} is already here with different content - two publishers ship that name; "
                     "rename one at its source"], 1
     for wire in wires:
-        if not (target / wire).is_dir():
+        if not (target / wire).exists():
             return [f"REFUSED: wire {wire} is not in this repository - land what the module imports first"], 1
     stamp = MARKER_STAMP.search((target / "AGENTS.md").read_text(encoding="utf-8"))
     held = tree_hash(module)
     # everything passed: write
     if dest.exists():
-        shutil.rmtree(dest)
-    shutil.copytree(module, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache"))
+        dest.unlink() if dest.is_file() else shutil.rmtree(dest)
+    if module.is_file():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(module, dest)
+    else:
+        shutil.copytree(module, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache"))
     for skill in skills:
         if not (target / skill).exists():
             shutil.copytree(source / skill, target / skill, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
