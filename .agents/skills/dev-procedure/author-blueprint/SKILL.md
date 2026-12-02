@@ -11,7 +11,7 @@ description: >
   gets before it counts as done.
 metadata:
   category: dev-procedure
-  version: "8"
+  version: "9"
   requires: "blueprint-format, sancheck-impl, generate-registry"
   gates: check_blueprint_format
 ---
@@ -19,7 +19,7 @@ metadata:
 # Author a blueprint
 
 ## When
-Any work under `blueprints/`: opening a new blueprint folder, writing a topic spec, rewriting a file that readers find hard to follow, or flipping progress after implementation. Also when a blueprint turns out to be wrong mid-implementation - amending it in the open is this procedure, quietly deviating from it is not. What a finished blueprint file looks like, and the reasons behind every writing rule used below, is blueprint-format and its [contract](../../dev-pattern/blueprint-format/references/blueprint-format.md), which this procedure requires.
+Any work under `blueprints/`: opening a new blueprint folder, writing a topic spec, rewriting a file that readers find hard to follow, flipping progress after implementation, or retiring a finished or superseded spec or blueprint folder. Also when a blueprint turns out to be wrong mid-implementation - amending it in the open is this procedure, quietly deviating from it is not. What a finished blueprint file looks like, and the reasons behind every writing rule used below, is blueprint-format and its [contract](../../dev-pattern/blueprint-format/references/blueprint-format.md), which this procedure requires.
 
 ## Steps
 1. **Decide whether this needs a blueprint at all.** Work inside one module that does not change how the system is designed usually does not: a blueprint is for changes whose shape a reader would otherwise have to reconstruct from the diff. If the work is larger than that and no blueprint folder covers it, say so before implementing rather than after.
@@ -42,7 +42,11 @@ Any work under `blueprints/`: opening a new blueprint folder, writing a topic sp
     - render every mermaid diagram once, since the gate checks node ids and not syntax.
 
     Do not dispatch a fresh-reader subagent unless the user asks for it: [verify-fresh-reader](../verify-fresh-reader/SKILL.md) costs a subagent per file, so running it is the user's decision.
-14. **Run the gate, and regenerate the registry** whenever a status line changed, since REGISTRY.md lists blueprint statuses: follow `generate-registry`.
+14. **Run the gate, and regenerate the registry** whenever a status line changed or a blueprint file was added or removed, since REGISTRY.md lists blueprint statuses: follow `generate-registry`.
+15. **Retire a finished, superseded or abandoned blueprint file or folder** in three passes instead of leaving stale files in `blueprints/` or moving them into `project/playground/`:
+    - **Rules and ongoing constraints** - anything code or agents must still obey, including why a rejected alternative stays forbidden - move into the module charter (`AGENTS.md`), the relevant skill or pattern, or a comment beside the code it constrains. Never place binding rules in a `README.md`.
+    - **Background, original intent and assumptions** - why the design took this shape and what changing premise would justify revisiting it - move into the module's own `README.md` (which is exempt from gates and must never link to charters, skills, patterns or `REGISTRY.md`), or into the relevant skill's `references/` when the work is about a framework procedure or pattern rather than one module.
+    - **Delete the retired file or folder** once every decision section has landed, update any markdown links in remaining files that pointed to it so `check_cif_references` stays clean, and regenerate `REGISTRY.md`. Git history keeps the full deleted text.
 
 ## Edge cases
 - **Every blueprint folder is held to the full format.** The three required files, the topic-spec slots, the Assumes line and the section markers all apply. A folder missing one of them is unfinished, and the gate fails it.
@@ -50,7 +54,7 @@ Any work under `blueprints/`: opening a new blueprint folder, writing a topic sp
 - **The owner finds a file hard to read.** Write a second complete version of the whole file beside the first, where the owner can open both, and let them compare whole files rather than sections; ask what made one easier and apply that. Replace the file only after the owner picks.
 - **Rewriting an existing blueprint for readability** keeps its substance. A term changes only to the owner's word or with the owner's approval, and every rename is listed in the report so it can be reverted.
 - **Work that reveals the blueprint is wrong** stops and says so. A blueprint quietly diverged from is worse than no blueprint, because it still looks like the truth.
-- **Retiring a blueprint** must cost nothing. If deleting it would lose reasoning someone still needs, that reasoning was a rule nobody promoted: move it into the charter, skill, pattern or code comment that enforces it, then delete the blueprint. Do not keep it alive as a store of past decisions.
+- **Retiring a blueprint** follows step 15 and must lose nothing still needed. If deleting a file would lose a rule or premise someone needs later, move it to its permanent home first, then delete the blueprint; do not keep it alive as a store of past decisions or copy it into `project/playground/`, which is disposable scratch.
 
 ## DONE means
 - any new blueprint folder was asked for and agreed to before it was created, and
@@ -58,4 +62,5 @@ Any work under `blueprints/`: opening a new blueprint folder, writing a topic sp
 - `python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py .` exits 0, every warning was fixed or consciously accepted, and the read-back passes of step 13 were actually done, and
 - every feature nobody asked for is in the Open table of `90-STATUS.md`, not written as agreed, and
 - every decision section whose rule has landed has been deleted, and
-- REGISTRY.md was regenerated if any status line changed.
+- when retiring files, every rule and assumption worth keeping has moved per step 15 and no broken links remain, and
+- REGISTRY.md was regenerated if any status line changed or any blueprint file was added or removed.

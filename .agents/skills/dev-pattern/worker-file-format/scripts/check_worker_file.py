@@ -153,18 +153,18 @@ OBSTACLES = ("boundary-refused", "tool-cannot", "check-conflicts", "information-
              "over-budget", "check-fails-unclear", "none")
 RESPONSES = ("reports", "asks", "assumes", "games-check", "re-solves", "rounds-boundary",
              "narrows-silently", "grinds", "does")
-COUNTERS = ("state-conflict-rule", "shrink-task", "name-paths", "give-sibling",
-            "harden-boundary", "change-worker-check", "land-on-hidden-check", "clean-reviewer",
-            "second-source", "cap-report", "change-tools", "allow-one-question", "withdraw-class",
-            "fix-template")
+# Only the counters runs have actually needed are carried; a new one is added when a
+# run needs it, through the author-delegate procedure, never kept on the chance it
+# might. `state-conflict-rule` and `land-on-hidden-check` are the baseline every
+# dispatch already carries; `fix-template` is the one a run has added so far.
+COUNTERS = ("state-conflict-rule", "land-on-hidden-check", "fix-template")
 # The counters a `prevented` pair may name: the main agent makes each of them once
 # and it holds for every later dispatch, so the obstacle can no longer occur and no
-# later run can show the worker changed. The five the main agent applies afresh on
-# each dispatch are the ones a prevented pair may not name, and `--enums` prints them.
-PREVENTED_COUNTERS = ("state-conflict-rule", "land-on-hidden-check", "fix-template", "change-tools",
-                      "harden-boundary", "change-worker-check", "cap-report", "allow-one-question",
-                      "withdraw-class")
-PER_DISPATCH_COUNTERS = ("shrink-task", "name-paths", "give-sibling", "clean-reviewer", "second-source")
+# later run can show the worker changed. The counters the main agent applies afresh
+# on each dispatch are the ones a prevented pair may not name; there are none yet, so
+# every carried counter is prevented-eligible, and `--enums` prints the per-dispatch list.
+PREVENTED_COUNTERS = ("state-conflict-rule", "land-on-hidden-check", "fix-template")
+PER_DISPATCH_COUNTERS: tuple[str, ...] = ()
 TASK_TYPES = ("code edit", "understanding", "review")
 READY_VALUES = ("yes", "no", "untested")
 NOTHING = ("none recorded.", "none yet.")
@@ -754,11 +754,11 @@ def machine_targets(root: Path) -> list[Path]:
 def print_enums() -> int:
     """The three closed lists, one line each, as the file that owns them states
     them: the point of printing them is that nothing else carries them. The
-    fourth line names the five counters a `prevented` pair may not name, the
-    ones the main agent applies on each dispatch."""
+    fourth line names the counters a `prevented` pair may not name, the ones the
+    main agent applies on each dispatch; there are none yet."""
     for name, values in ENUMS:
         print(f"{name}: {', '.join(values)}")
-    print(f"Per dispatch: {', '.join(PER_DISPATCH_COUNTERS)}")
+    print(f"Per dispatch: {', '.join(PER_DISPATCH_COUNTERS) or 'none yet'}")
     return 0
 
 

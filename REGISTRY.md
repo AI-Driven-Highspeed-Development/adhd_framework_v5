@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-12-02 14:09_
+_generated: 2026-12-02 16:59_
 
 ## Modules
 
@@ -34,7 +34,7 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | name | category | version | gates | what it is for |
 |---|---|---|---|---|
 | author-agents-md | dev-procedure | 6 | check_agents_md,framework_set | Use when creating or editing any AGENTS.md file in this repo - the repo root constitution or any module charter (any nesting depth; modules hold... |
-| author-blueprint | dev-procedure | 8 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
+| author-blueprint | dev-procedure | 9 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
 | author-delegate | dev-procedure | 4 | check_models,check_worker_file,generate_registry,review | Use when a model endpoint is added or changes, when a worker is added to the machine folder, or when a worker's stamp changed and it has to be probed... |
 | author-pattern | dev-procedure | 3 | check_skill, check_gates, check_cif_references, generate_registry, review | Use when writing, changing or removing a pattern skill - a skill under .agents/skills/<area>-pattern/ that fixes the shape one kind of thing takes in... |
 | author-skill | dev-procedure | 4 | check_skill | Use when creating or revising a procedure skill anywhere under .agents/skills/<area>-procedure/. |
@@ -93,10 +93,4 @@ Pattern skills. Before solving anything that smells recurring, find the question
 
 | blueprint folder | file | status |
 |---|---|---|
-| small-model-handoff | 00-VISION.md | draft |
-| small-model-handoff | 01-ARCHITECTURE.md | draft |
-| small-model-handoff | 10-handoff-format.md | draft |
-| small-model-handoff | 11-global-context.md | draft |
-| small-model-handoff | 12-model-record.md | draft |
-| small-model-handoff | 13-test-plan.md | draft |
-| small-model-handoff | 90-STATUS.md | active |
+| - | - | - |
