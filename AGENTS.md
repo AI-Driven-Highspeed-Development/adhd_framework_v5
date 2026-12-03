@@ -1,4 +1,4 @@
-<!-- adhd:framework-charter v60 | the version stamp counts revisions of the whole framework set: the block below and the files named by its hash | set = sha256:fd42fda3fa5c8982d00e34983d0315d933acb9f82f2ff1f41d8b891dff5566e9 | verbatim framework block (Part I) - do not edit inside the markers; upgrades replace the set wholesale from the seed template in .agents/skills/dev-pattern/charter-format -->
+<!-- adhd:framework-charter v61 | the version stamp counts revisions of the whole framework set: the block below and the files named by its hash | set = sha256:5aca694059c8504828a129f689de103e9e3d0800ea6065b003a95509874451d9 | verbatim framework block (Part I) - do not edit inside the markers; upgrades replace the set wholesale from the seed template in .agents/skills/dev-pattern/charter-format -->
 
 ## Part I — The ADHD framework
 

@@ -775,13 +775,14 @@ def case_exchange_gate(repo: Path, results: list[str]) -> None:
     expect("check_exchange/real-repo-clean", code, text, False, "", results)
 
 
-def _each_fault(repo: Path, gate: str, tree: Path, prefix: str, results: list[str]) -> None:
+def _each_fault(repo: Path, gate: str, tree: Path, prefix: str, results: list[str], flag: str = "") -> None:
     """Every folder under an illegal fixture tree is named for the one label it plants: the gate must fail
-    there, for that label and for no other. A fixture that trips a second label tests two rules at once."""
+    there, for that label and for no other. A fixture that trips a second label tests two rules at once.
+    `flag` is the argument a gate takes before the folder when its fixtures are of another kind."""
     for folder in sorted(tree.iterdir()):
         if not folder.is_dir():
             continue
-        code, text = run(repo, gate, str(folder))
+        code, text = run(repo, gate, *((flag, str(folder)) if flag else (str(folder),)))
         labels = sorted({line.split()[1] for line in text.splitlines() if line.startswith("FAIL ")})
         if code != 1 or labels != [folder.name]:
             results.append(f"FAIL gate-test {prefix}/{folder.name}: exit {code}, labels {labels}; a fixture "
@@ -790,24 +791,30 @@ def _each_fault(repo: Path, gate: str, tree: Path, prefix: str, results: list[st
 
 def case_task_file_gate(repo: Path, results: list[str]) -> None:
     """The task file gate: the legal fixture passes, each illegal folder fails on exactly its own label,
-    and the repository is clean."""
+    the type folders it ships with are clean, and the repository is clean."""
     if not (repo / CHECK_TASK_FILE).is_file():
         print("run_gate_tests: task-file-format cases skipped here (skill not installed)")
         return
     code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "legal"))
     expect("check_task_file/clean-fixture", code, text, False, "", results)
     _each_fault(repo, CHECK_TASK_FILE, repo / TASK_FIXTURES / "illegal", "check_task_file", results)
+    # The type folders themselves: the shipped ones are clean, and each illegal one is a copy of the
+    # code-edit folder with one fault, checked in the mode that reads type folders.
+    code, text = run(repo, CHECK_TASK_FILE, "--types")
+    expect("check_task_file/types-clean", code, text, False, "", results)
+    _each_fault(repo, CHECK_TASK_FILE, repo / TASK_FIXTURES / "types-illegal", "check_task_file/types",
+                results, "--types")
     code, text = run(repo, CHECK_TASK_FILE, str(repo))
     expect("check_task_file/real-repo-clean", code, text, False, "", results)
 
 
-A_RECORD = ("# Worker: {name}\nEndpoint: qwen-coder\nCalled: {called}\n"
-            "Stamp: model = Qwen3-Coder-480B; tools = as the harness defines, unchecked; boundary = as the "
-            "harness defines, unchecked; gets = as the harness defines, unchecked\n{probed}\n\n"
-            "## Route facts\n- none recorded.\n\n"
-            "## Ready for\n- code edit: untested\n- understanding: untested\n- review: untested\n\n"
-            "## Trusted to report\n- none yet.\n\n"
-            "## Pairs\n- none yet.\n")
+# A record as the entry writes it: the base file names the worker, the endpoint and the call; a type
+# file names the type and the hash, and carries what the runs under that configuration have shown.
+A_BASE = ("# Worker: {name}\nEndpoint: qwen-coder\n"
+          "Called: the entry modules/_entries/e_agent_worker.py, run with --worker {name}, --type-dir <type "
+          "folder> and a task file\n\n## Route facts\n- none recorded.\n")
+A_TYPE = ("# {type} under {hash}\n{probed}\n\n## Ready\n- {ready}\n\n"
+          "## Trusted to report\n- none yet.\n\n## Pairs\n- none yet.\n")
 
 
 def case_worker_file_gate(repo: Path, results: list[str]) -> None:
@@ -821,21 +828,40 @@ def case_worker_file_gate(repo: Path, results: list[str]) -> None:
     _each_fault(repo, CHECK_WORKER_FILE, repo / WORKER_FIXTURES / "illegal", "check_worker_file", results)
     code, text = run(repo, CHECK_WORKER_FILE, "--enums")
     expect("check_worker_file/enums", code, text, False, "Counter: ", results)
-    # A worker the harness defines writes the three parts the harness owns as `as the harness defines,
-    # unchecked`, the model part with the name the machine's models.toml states for its endpoint, and a
-    # record opened and never run writes `Probed: not yet`. Assembled in temp, so no home folder is written to.
+    # Assembled in temp, so no home folder is written to. 1. A record as the first dispatch leaves it:
+    # a base file, and a type file no run has tried.
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "models.toml",
               '[qwen-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
               'thinking = true\ncost = "free"\n')
-        write(root, "workers/harness/WORKER.md",
-              A_RECORD.format(name="code_reviewer", called="the harness's own `code_reviewer` subagent",
-                              probed="Probed: not yet"))
+        worker = root / "workers" / "qwen-3-coder"
+        write(worker, "WORKER.md", A_BASE.format(name="qwen-3-coder"))
+        write(worker, "code-edit.0f1e2d3c4b5a.md",
+              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
+                            ready="untested"))
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
-        expect("check_worker_file/harness-stamp-and-not-yet", code, text, False, "", results)
-        # The machine folder holds no `models.toml`: the endpoint names are the models gate's to check, so
-        # the records are checked for shape and the gate says in a WARN line that it skipped the names.
+        expect("check_worker_file/fresh-dispatch-opens", code, text, False, "", results)
+        # 2. One record file on its own is read by its name.
+        code, text = run(repo, CHECK_WORKER_FILE, str(worker / "WORKER.md"))
+        expect("check_worker_file/one-base-file", code, text, False, "", results)
+        # 3. A section the type file does not hold, and a section with nothing under it: the same two
+        #    labels the base file carries.
+        record = worker / "code-edit.0f1e2d3c4b5a.md"
+        record.write_text(record.read_text() + "\n## Route facts\n- a fact.\n")
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/type-section-name", code, text, True, "FAIL section-name", results)
+        record.write_text(A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
+                                        ready="untested").replace("## Trusted to report\n- none yet.\n",
+                                                                  "## Trusted to report\n"))
+        code, text = run(repo, CHECK_WORKER_FILE, str(root))
+        expect("check_worker_file/type-section-silent", code, text, True, "FAIL section-silent", results)
+        write(worker, "code-edit.0f1e2d3c4b5a.md",
+              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
+                            ready="untested"))
+        # 4. The machine folder holds no `models.toml`: the endpoint names are the models gate's to
+        #    check, so the records are checked for shape and the gate says in a WARN line that it
+        #    skipped the names.
         (root / "models.toml").unlink()
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/no-models-file-warns", code, text, False, "WARN endpoint-tables-missing",
@@ -1024,9 +1050,10 @@ def case_exchange_skills(repo: Path, results: list[str]) -> None:
 def case_worker_machine(repo: Path, results: list[str]) -> None:
     """The argument of the worker-file gate is a machine folder: the folder that
     holds `models.toml` and the `workers` folder whose folders hold the worker
-    files. A folder with no `workers` folder is not a machine folder, and a
-    path that is not there is a machine holding no worker folder - which is
-    legal, because no project keeps a worker file of its own."""
+    records. A machine folder with no `workers` folder is one nothing has
+    dispatched to yet - the first dispatch opens it - and a path that is not
+    there is a machine holding no worker folder, which is legal, because no
+    project keeps a worker file of its own."""
     if not (repo / CHECK_WORKER_FILE).is_file():
         return
     with tempfile.TemporaryDirectory() as td:
@@ -1034,17 +1061,20 @@ def case_worker_machine(repo: Path, results: list[str]) -> None:
         write(root, "models.toml",
               '[qwen-coder]\nmodel_name = "Qwen3-Coder-480B"\ncontext_tokens = 262144\n'
               'thinking = true\ncost = "free"\n')
-        write(root, "workers/qwen-3-coder/WORKER.md",
-              A_RECORD.format(name="qwen-3-coder", called="the entry `e_agent_worker`, by name",
-                              probed="Probed: 2026-11-30, by run 20261130-1015"))
+        worker = root / "workers" / "qwen-3-coder"
+        write(worker, "WORKER.md", A_BASE.format(name="qwen-3-coder"))
+        write(worker, "code-edit.0f1e2d3c4b5a.md",
+              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a",
+                            probed="Probed: 2026-11-30, by run 20261130-1015", ready="untested"))
         # 1. The machine folder as it stands: clean.
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/machine-clean", code, text, False, "", results)
-        # 2. The same folder with its `workers` folder removed: not a machine
-        #    folder, and the gate says so.
+        # 2. The same folder with its `workers` folder removed: a machine no
+        #    dispatch has reached, said in a WARN line, and clean.
         shutil.rmtree(root / "workers")
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
-        expect("check_worker_file/workers-missing", code, text, True, "FAIL workers-missing", results)
+        expect("check_worker_file/workers-folder-missing", code, text, False,
+               "WARN workers-folder-missing", results)
         # 3. A machine folder that is not on this machine at all: one WARN line,
         #    and clean.
         code, text = run(repo, CHECK_WORKER_FILE, str(root / "no-such-machine"))
