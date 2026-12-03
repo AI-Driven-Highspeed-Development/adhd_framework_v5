@@ -115,7 +115,7 @@ def check_lock(root: Path, findings: list[str]) -> int:
         for skill in skills:
             if not isinstance(skill, str) or not SKILL_PATH_RE.match(skill):
                 findings.append(f"FAIL lock-skill-shape {where}: skill {skill!r} is not a skill folder "
-                                f"path - write .agents/skills/<area>-pattern/<name>")
+                                f"path - write .agents/skills/<area>-<pattern|procedure>/<name>")
             elif not (root / skill / "SKILL.md").is_file():
                 findings.append(f"FAIL lock-skill-missing {where}: skill {skill} is not in the tree - "
                                 f"land it with the module, or remove it from the entry")

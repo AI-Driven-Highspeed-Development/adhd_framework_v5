@@ -1,8 +1,8 @@
 <!--
 The ADHD framework constitution (the verbatim block). Canonical home of the framework's always-on doctrine. Every project's root AGENTS.md embeds this text VERBATIM between the adhd:framework-charter markers as "Part I"; the project's own sections follow as "Part II" (see root.md.tmpl). Projects never edit inside the markers; framework upgrades replace the block wholesale. check_agents_md substring-checks every project's block against this file. This block is the preload document: it must fully orient a reader with zero outside context - philosophy first, every term defined at first use.
 
-Version: v56.
-Set: sha256:fe4416c8b32679fc88d3c70514d6d1f740e6c878668cb92beecd2e9f45dfea23. The hash of every file under .agents/skills/dev-procedure and .agents/skills/dev-pattern, written by framework_set.py and never by hand.
+Version: v60.
+Set: sha256:fd42fda3fa5c8982d00e34983d0315d933acb9f82f2ff1f41d8b891dff5566e9. The hash of every file under .agents/skills/dev-procedure and .agents/skills/dev-pattern, written by framework_set.py and never by hand.
 -->
 ## Part I — The ADHD framework
 
@@ -85,8 +85,6 @@ Three tiers, and knowing which is which is the difference between a rule that bi
 Skills live at `.agents/skills/` because that is the vendor-neutral path harnesses are told to scan, which makes automatic discovery likely - but never assume it happened. A client may gate project files behind a trust prompt, and some clients have no notion of skills at all. So the baseline discovery rule across all environments: before starting work, read the skills table in `REGISTRY.md` - it carries each skill's name and description - and open the `SKILL.md` of anything that matches the task. A procedure exists whether or not your tool advertised it, and "I did not see it" is not an excuse for reinventing a procedure. The tree is never flattened or mirrored to help a client find it - no symlinks, no copies, no per-vendor directories: symlinks are not OS-neutral, and one of them fails worse than many because the whole tree disappears at once.
 
 Harness-specific wiring is environment, never framework - a developer's choice of tool is theirs, and nothing the framework ships may depend on it. A developer who wants a vendor directory creates it locally and ignores it in git; no vendor path is ever committed, because the framework must land identically on a tool nobody has thought of yet.
-
-**Worker notes live on the machine, not in a project.** A worker is a model reached one way, and which models a machine can call, at what address and cost, belongs to that machine. `~/.config/adhd/` is a git clone holding `models.toml` (the endpoints any machine can call: the model name, its context, whether it thinks, what it costs), `models.local.toml` (what this machine serves them at and whether it can reach them, never committed), and one folder per worker under `workers/`, each with a `WORKER.md` naming its endpoint, how it is called, the stamp it was confirmed on, and what runs have shown. A project holds no worker file: it hands a task file to a worker named there. The folder states what the harness does not: what a harness says about its own agents is never repeated in it. A new endpoint or worker follows `.agents/skills/dev-procedure/author-delegate`.
 
 ### Operating discipline (always-on)
 
@@ -175,8 +173,6 @@ Module names use their kind's prefix and add only new information: no ancestor e
 - Author or revise a procedure skill -> follow `.agents/skills/dev-procedure/author-skill`.
 - Author or edit any AGENTS.md -> `.agents/skills/dev-procedure/author-agents-md`.
 - Create a module -> follow `.agents/skills/dev-procedure/create-module`, which picks the kind and runs the boundary test before anything is created.
-- Hand implementation to a subagent -> follow `.agents/skills/dev-procedure/implement-by-subagent`, which starts by reading the subagent's worker file and comparing its stamp with what this dispatch runs.
-- Hand work to another model -> read `~/.config/adhd/models.toml` and the worker's folder there, then follow `.agents/skills/dev-procedure/implement-by-subagent`.
 - Solve a recurring problem -> check the pattern cheat sheet in REGISTRY.md first; if the way is genuinely new, propose a pattern and wait for an answer; writing one follows `.agents/skills/dev-procedure/author-pattern`.
 - Design work -> a folder under `blueprints/` in the standard blueprint shape; follow `.agents/skills/dev-procedure/author-blueprint`, which fixes the numbered file slots and the closed set of words a blueprint's `Status:` line may carry. Opening a new blueprint folder is asked for first when the work was not requested as a design task.
 - Decide a design question -> write the answer and its reason into the blueprint, then finish it by moving the rule into a charter, a skill, a pattern or a comment beside the code it constrains, and delete the blueprint's copy. A decision still sitting in a blueprint is unfinished work, so a blueprint holding one is not done.

@@ -21,12 +21,15 @@ import sys
 from pathlib import Path
 
 STANDARD_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-HOUSE_KEYS = {"category", "version", "requires", "gates", "applies-to"}
+HOUSE_KEYS = {"category", "version", "requires", "gates", "applies-to", "module"}
 AREAS = ("dev", "ops", "domain")
 KINDS = ("procedure", "pattern")
 CATEGORIES = {f"{a}-{k}" for a in AREAS for k in KINDS}
 PATTERN_SECTIONS = ("## When", "## The way", "## Smells", "## Related", "## DONE means")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+MODULE_NAME_RE = re.compile(r"^[mxblc]_[a-z0-9_]+$")
+ENTRY_FILE_RE = re.compile(r"^e_[a-z0-9_]+\.py$")
+MODULE_GROUPS = {"_libraries": "l_", "_contracts": "c_"}
 # The closed verb set from references/frontmatter-and-structure.md. Closing it
 # is not about having few verbs - most of these have one member. It is that an
 # eighth verb costs an edit to the table, which is what did not happen when
@@ -39,6 +42,20 @@ MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
 PLACEHOLDER_RE = re.compile(r"(?<![\w`])__[A-Z][^\n]*?__(?![\w`])")
+
+
+def valid_module_path(path: str) -> bool:
+    """A module path under modules/: an operation/binding/extension directory,
+    a library or contract under its grouping folder, or an entry file."""
+    parts = path.strip("/").split("/")
+    if len(parts) < 2 or parts[0] != "modules":
+        return False
+    if parts[1] == "_entries":
+        return len(parts) == 3 and bool(ENTRY_FILE_RE.match(parts[2]))
+    if parts[1] in MODULE_GROUPS:
+        return (len(parts) == 3 and parts[2].startswith(MODULE_GROUPS[parts[1]])
+                and bool(MODULE_NAME_RE.match(parts[2])))
+    return all(MODULE_NAME_RE.match(part) for part in parts[1:])
 
 
 def leftover_placeholders(text: str) -> list[tuple[int, str]]:
@@ -175,6 +192,15 @@ def check_skill_dir(skill_dir: Path, skills_root: Path | None, all_names: dict[s
             v.append(f"{md}: skill requires itself")
     if not meta.get("gates"):
         v.append(f"{md}: no gates - a skill must name at least one machine check to claim done")
+    bound_mod = meta.get("module", "")
+    if bound_mod:
+        if cat.startswith("dev-"):
+            v.append(f"{md}: metadata.module is forbidden on {cat} skills - framework skills (dev-*) "
+                     f"cannot bind to an optional module; move the skill to ops-* or domain-*")
+        elif not valid_module_path(bound_mod):
+            v.append(f"{md}: metadata.module {bound_mod!r} is not a module path - write "
+                     f"modules/<m_name>/..., modules/_libraries/l_<name>, "
+                     f"modules/_contracts/c_<name>, or modules/_entries/e_<name>.py")
     body = text.split("---", 2)[-1] if text.count("---") >= 2 else ""
     for other, other_dir in sorted(all_names.items()):
         if other == name or other in requires or not other_dir.parent.name.endswith("-pattern"):

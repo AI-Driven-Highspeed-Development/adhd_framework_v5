@@ -26,6 +26,11 @@ Fails when:
 7. docstring: a script the suite runs from a pattern skill has a docstring
    that does not name that pattern skill, so a reader holding the script
    cannot find the rules it enforces.
+8. orphan-skill: a skill declares metadata.module naming a module path that
+   does not exist in the repository - the module was removed or never landed
+   while its bound skill was left behind.
+9. hook-missing: a commit hook line invokes a skill script whose file does
+   not exist in the repository.
 
 Contracts shared with all gates: stdlib only; exit 0 = clean; FAIL lines
 explain and point home.
@@ -44,6 +49,7 @@ SUITE_FILES = (".githooks/pre-commit",)
 GATE_SCRIPT_HINT = "a gate must be a runnable script under skills/, or the literal 'review'"
 GATE_REVIEW = "review"
 GATES_RE = re.compile(r"^\s+gates:\s*\"?([^\"\n]+)\"?", re.M)
+MODULE_RE = re.compile(r"^\s+module:\s*\"?([^\"\n]+)\"?", re.M)
 HOOK_SCRIPT_RE = re.compile(r"(\.agents/skills/([a-z]+)-(procedure|pattern)/[^\s/]+/scripts/\S+)([^\n]*)")
 FAIL_SUFFIX = "|| fail=1"
 
@@ -52,6 +58,12 @@ def named_gates(md: Path) -> list[str]:
     meta = re.search(r"^metadata:\n((?:  .+\n)+)", md.read_text(encoding="utf-8"), re.M)
     gm = GATES_RE.search(meta.group(1)) if meta else None
     return [g.strip() for g in gm.group(1).split(",") if g.strip()] if gm else []
+
+
+def bound_module(md: Path) -> str | None:
+    meta = re.search(r"^metadata:\n((?:  .+\n)+)", md.read_text(encoding="utf-8"), re.M)
+    mm = MODULE_RE.search(meta.group(1)) if meta else None
+    return mm.group(1).strip() if mm and mm.group(1).strip() else None
 
 
 def suite_text(repo: Path) -> str:
@@ -142,6 +154,9 @@ def check_suite_shape(repo: Path, violations: list[str]) -> None:
         if not m or line.lstrip().startswith("#"):
             continue
         hook_scripts.add(m.group(1))
+        if not (repo / m.group(1)).is_file():
+            violations.append(f"FAIL hook-missing {SUITE_FILES[0]}:{n}: {m.group(1)} does not exist - "
+                              f"remove the stale hook line or restore the skill")
         if not line.rstrip().endswith(FAIL_SUFFIX):
             violations.append(f"FAIL hook-line {SUITE_FILES[0]}:{n}: a gate line ends in "
                               f"'{FAIL_SUFFIX}', so every gate runs even after one fails")
@@ -188,6 +203,17 @@ def check_suite_scripts(repo: Path, violations: list[str]) -> None:
                                       f"clone before any environment is installed")
 
 
+def check_bound_modules(repo: Path, skills: list[Path], violations: list[str]) -> None:
+    """Every skill that binds to a module via metadata.module must sit beside
+    that module in the repository."""
+    for md in skills:
+        mod = bound_module(md)
+        if mod and not (repo / mod).exists():
+            violations.append(f"FAIL orphan-skill {md.parent.relative_to(repo)}: metadata.module "
+                              f"names {mod}, which is not in the tree - land {mod} or remove this "
+                              f"orphaned skill")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -200,6 +226,7 @@ def main(argv: list[str]) -> int:
     check_gate_homes(repo, violations)
     check_suite_shape(repo, violations)
     check_suite_scripts(repo, violations)
+    check_bound_modules(repo, skills, violations)
     for line in violations:
         print(line)
     print(f"check_gates: {len(skills)} skill(s), {len(claimed)} gate script(s) named, "

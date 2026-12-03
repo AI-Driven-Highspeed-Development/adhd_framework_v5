@@ -1,8 +1,0 @@
-# The one endpoint these fixtures name. The models-format gate owns the shape
-# of this file; the worker-file gate reads its table names.
-
-[qwen-3-coder]
-model_name = "Qwen3-Coder-480B"
-context_tokens = 262144
-thinking = true
-cost = "free"

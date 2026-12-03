@@ -48,15 +48,14 @@ CHECK_CONFIG = f"{ENV_PATTERN}/scripts/check_config.py"
 CHECK_IGNORE = f"{SKILLS_ROOT}/dev-pattern/gitignore-format/scripts/check_gitignore.py"
 CHECK_EXCHANGE = f"{SKILLS_ROOT}/dev-pattern/module-exchange/scripts/check_exchange.py"
 EXCHANGE_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/module-exchange/assets/fixtures"
-CHECK_TASK_FILE = f"{SKILLS_ROOT}/dev-pattern/task-file-format/scripts/check_task_file.py"
-TASK_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/task-file-format/assets/fixtures"
-CHECK_WORKER_FILE = f"{SKILLS_ROOT}/dev-pattern/worker-file-format/scripts/check_worker_file.py"
-WORKER_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/worker-file-format/assets/fixtures"
-CHECK_MODELS = f"{SKILLS_ROOT}/dev-pattern/models-format/scripts/check_models.py"
-MODELS_FIXTURES = f"{SKILLS_ROOT}/dev-pattern/models-format/assets/fixtures"
+CHECK_TASK_FILE = f"{SKILLS_ROOT}/ops-pattern/task-file-format/scripts/check_task_file.py"
+TASK_FIXTURES = f"{SKILLS_ROOT}/ops-pattern/task-file-format/assets/fixtures"
+CHECK_WORKER_FILE = f"{SKILLS_ROOT}/ops-pattern/worker-file-format/scripts/check_worker_file.py"
+WORKER_FIXTURES = f"{SKILLS_ROOT}/ops-pattern/worker-file-format/assets/fixtures"
+CHECK_MODELS = f"{SKILLS_ROOT}/ops-pattern/models-format/scripts/check_models.py"
+MODELS_FIXTURES = f"{SKILLS_ROOT}/ops-pattern/models-format/assets/fixtures"
 FRAMEWORK_SET = f"{SKILLS_ROOT}/dev-procedure/author-agents-md/scripts/framework_set.py"
 LAND_MODULE = f"{SKILLS_ROOT}/dev-procedure/create-module/scripts/land_module.py"
-CHECK_EXCHANGE = f"{SKILLS_ROOT}/dev-pattern/module-exchange/scripts/check_exchange.py"
 CHECK_TOOL_LISTS = f"{SKILLS_ROOT}/domain-pattern/tool-lists/scripts/check_tool_lists.py"
 CHECK_METHOD_LIST = f"{SKILLS_ROOT}/domain-pattern/method-list/scripts/check_method_list.py"
 CHECK_A2UI_OFFER = f"{SKILLS_ROOT}/domain-pattern/a2ui-offer/scripts/check_a2ui_offer.py"
@@ -136,6 +135,20 @@ def case_skills_gate(repo: Path, results: list[str]) -> None:
             if name == "pattern-named-required":
                 code, text = run(repo, CHECK_SKILL, str(root / "dev-procedure/run-thing"))
                 expect("check_skill/one-skill-sees-its-neighbours", code, text, False, "", results)
+    for name, cat, mod, needle in (
+        ("module-ops-ok", "ops-procedure", "modules/m_agent_worker", ""),
+        ("module-entry-ok", "ops-procedure", "modules/_entries/e_agent_worker.py", ""),
+        ("module-dev-forbidden", "dev-procedure", "modules/m_agent_worker", "metadata.module is forbidden"),
+        ("module-bad-path", "ops-procedure", "not_a_module", "is not a module path"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            write(root, f"{cat}/run-thing/SKILL.md",
+                  f"---\nname: run-thing\ndescription: >\n  Use when running it.\nmetadata:\n"
+                  f"  category: {cat}\n  version: \"1\"\n  module: \"{mod}\"\n  gates: review\n"
+                  f"---\n\n# Run thing\n\n## When\nAlways.\n\n## DONE means\n- done\n")
+            code, text = run(repo, CHECK_SKILL, str(root))
+            expect(f"check_skill/{name}", code, text, bool(needle), needle, results)
     code, text = run(repo, CHECK_SKILL, str(repo / SKILLS_ROOT))
     expect("check_skill/real-tree-clean", code, text, False, "", results)
 
@@ -412,15 +425,18 @@ def case_unrun_gate(repo: Path, results: list[str]) -> None:
               "---\nname: ghost\nmetadata:\n  gates: check_ghost\n---\n\n# Ghost\n")
         code, text = run(repo, CHECK_GATES, str(root))
         expect("check_gates/unresolved-gate", code, text, True, "FAIL gate", results)
-    for name, line, want_fail in (
-        ("gate-in-procedure", "python3 .agents/skills/dev-procedure/x/scripts/check_x.py . || fail=1", True),
-        ("generator-check-in-procedure",
+    for name, rel_script, line, want_fail in (
+        ("gate-in-procedure", f"{SKILLS_ROOT}/dev-procedure/x/scripts/check_x.py",
+         "python3 .agents/skills/dev-procedure/x/scripts/check_x.py . || fail=1", True),
+        ("generator-check-in-procedure", f"{SKILLS_ROOT}/dev-procedure/x/scripts/gen_x.py",
          "python3 .agents/skills/dev-procedure/x/scripts/gen_x.py . --check || fail=1", False),
-        ("gate-in-pattern", "python3 .agents/skills/dev-pattern/x/scripts/check_x.py . || fail=1", False),
+        ("gate-in-pattern", f"{SKILLS_ROOT}/dev-pattern/x/scripts/check_x.py",
+         "python3 .agents/skills/dev-pattern/x/scripts/check_x.py . || fail=1", False),
     ):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             write(root, "AGENTS.md", "# fixture\n\n### The module system\n\n1. A law.\n")
+            write(root, rel_script, '"""check - the gate of the x pattern skill."""\n')
             write(root, ".githooks/pre-commit", f"#!/usr/bin/env bash\n{line}\n")
             code, text = run(repo, CHECK_GATES, str(root))
             expect(f"check_gates/{name}", code, text, want_fail,
@@ -485,6 +501,21 @@ def case_suite_shape(repo: Path, results: list[str]) -> None:
                 write(root, ".github/workflows/gates.yml", workflow)
             code, text = run(repo, CHECK_GATES, str(root))
             expect(f"check_gates/{name}", code, text, bool(needle), needle, results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, ".githooks/pre-commit",
+              "#!/usr/bin/env bash\npython3 .agents/skills/ops-pattern/ghost/scripts/check_ghost.py . || fail=1\n")
+        code, text = run(repo, CHECK_GATES, str(root))
+        expect("check_gates/hook-missing", code, text, True, "FAIL hook-missing", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        write(root, f"{SKILLS_ROOT}/ops-procedure/run-x/SKILL.md",
+              "---\nname: run-x\nmetadata:\n  category: ops-procedure\n  module: modules/m_gone\n  gates: review\n---\n")
+        code, text = run(repo, CHECK_GATES, str(root))
+        expect("check_gates/orphan-skill", code, text, True, "FAIL orphan-skill", results)
+        write(root, "modules/m_gone/AGENTS.md", "# m_gone\n")
+        code, text = run(repo, CHECK_GATES, str(root))
+        expect("check_gates/bound-module-present", code, text, False, "", results)
 
 
 def case_gate_contract(repo: Path, results: list[str]) -> None:
@@ -760,6 +791,9 @@ def _each_fault(repo: Path, gate: str, tree: Path, prefix: str, results: list[st
 def case_task_file_gate(repo: Path, results: list[str]) -> None:
     """The task file gate: the legal fixture passes, each illegal folder fails on exactly its own label,
     and the repository is clean."""
+    if not (repo / CHECK_TASK_FILE).is_file():
+        print("run_gate_tests: task-file-format cases skipped here (skill not installed)")
+        return
     code, text = run(repo, CHECK_TASK_FILE, str(repo / TASK_FIXTURES / "legal"))
     expect("check_task_file/clean-fixture", code, text, False, "", results)
     _each_fault(repo, CHECK_TASK_FILE, repo / TASK_FIXTURES / "illegal", "check_task_file", results)
@@ -779,6 +813,9 @@ A_RECORD = ("# Worker: {name}\nEndpoint: qwen-coder\nCalled: {called}\n"
 def case_worker_file_gate(repo: Path, results: list[str]) -> None:
     """The gate is pointed at a machine folder - the folder that holds `models.toml` and the `workers`
     folder - so each fixture is one machine folder holding one worker folder with one planted fault."""
+    if not (repo / CHECK_WORKER_FILE).is_file():
+        print("run_gate_tests: worker-file-format cases skipped here (skill not installed)")
+        return
     code, text = run(repo, CHECK_WORKER_FILE, str(repo / WORKER_FIXTURES / "legal"))
     expect("check_worker_file/clean-fixture", code, text, False, "", results)
     _each_fault(repo, CHECK_WORKER_FILE, repo / WORKER_FIXTURES / "illegal", "check_worker_file", results)
@@ -809,6 +846,9 @@ def case_models_gate(repo: Path, results: list[str]) -> None:
     """The models gate reads the machine folder: models.toml, and models.local.toml
     when it is there. A machine with no such folder is a machine with no endpoints,
     which is a fact to report, not a violation - so it warns and exits 0."""
+    if not (repo / CHECK_MODELS).is_file():
+        print("run_gate_tests: models-format cases skipped here (skill not installed)")
+        return
     code, text = run(repo, CHECK_MODELS, str(repo / MODELS_FIXTURES / "legal"))
     expect("check_models/clean-fixture", code, text, False, "", results)
     for name in ("models-missing", "models-parse", "endpoint-name", "key-missing",
@@ -987,6 +1027,8 @@ def case_worker_machine(repo: Path, results: list[str]) -> None:
     files. A folder with no `workers` folder is not a machine folder, and a
     path that is not there is a machine holding no worker folder - which is
     legal, because no project keeps a worker file of its own."""
+    if not (repo / CHECK_WORKER_FILE).is_file():
+        return
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "models.toml",
@@ -1041,6 +1083,87 @@ def case_land_entry(repo: Path, results: list[str]) -> None:
         expect("land_module/entry-edited", code, text, True, "FAIL lock-content", results)
 
 
+def case_land_lockstep(repo: Path, results: list[str]) -> None:
+    """A module lands, updates and unlands in lockstep with its bound procedures, patterns and custom hook lines."""
+    with tempfile.TemporaryDirectory() as source_td, tempfile.TemporaryDirectory() as target_td:
+        source, target = Path(source_td), Path(target_td)
+        subprocess.run(["git", "init", "-q", str(source)], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "--allow-empty", "-m", "init"], check=True)
+        write(source, "modules/_libraries/l_dep/AGENTS.md", "# l_dep\n")
+        write(source, "modules/m_ops/AGENTS.md", "# m_ops\n")
+        write(source, "modules/m_ops/run.py", "V = 1\n")
+        write(source, f"{SKILLS_ROOT}/ops-procedure/run-ops/SKILL.md",
+              "---\nname: run-ops\nmetadata:\n  category: ops-procedure\n  version: \"1\"\n"
+              "  module: \"modules/m_ops\"\n  requires: \"ops-shape\"\n  gates: \"check_ops\"\n---\n# Run ops v1\n")
+        write(source, f"{SKILLS_ROOT}/ops-pattern/ops-shape/SKILL.md",
+              "---\nname: ops-shape\nmetadata:\n  category: ops-pattern\n  version: \"1\"\n"
+              "  requires: \"\"\n  gates: \"check_ops\"\n  applies-to: \"~/.config/ops.toml\"\n---\n# Ops shape v1\n")
+        write(source, f"{SKILLS_ROOT}/ops-pattern/ops-shape/scripts/check_ops.py",
+              '"""check_ops - the gate of the ops-shape pattern skill."""\n')
+        write(source, f"{SKILLS_ROOT}/ops-pattern/old-shape/SKILL.md",
+              "---\nname: old-shape\nmetadata:\n  category: ops-pattern\n  version: \"1\"\n"
+              "  module: \"modules/m_ops\"\n  gates: \"check_old\"\n  applies-to: \"~/.config/old.toml\"\n---\n# Old\n")
+        write(source, f"{SKILLS_ROOT}/ops-pattern/old-shape/scripts/check_old.py",
+              '"""check_old - the gate of the old-shape pattern skill."""\n')
+        write(source, ".githooks/pre-commit",
+              "#!/usr/bin/env bash\n"
+              "python3 .agents/skills/ops-pattern/ops-shape/scripts/check_ops.py \"${HOME}/.config/ops\" || fail=1\n"
+              "python3 .agents/skills/ops-pattern/old-shape/scripts/check_old.py . || fail=1\n")
+        subprocess.run(["git", "-C", str(source), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "-m", "v1"], check=True)
+        write(target, "AGENTS.md", "# target\n\n<!-- adhd:framework-charter v57 | verbatim -->\nB\n<!-- /adhd:framework-charter -->\n")
+        write(target, ".githooks/pre-commit", "#!/usr/bin/env bash\npython3 base.py . || fail=1\n")
+        # 1. Land dependency then m_ops: procedure + required pattern + direct pattern all arrive, with custom hook arg.
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/_libraries/l_dep")
+        expect("lockstep/land-dep", code, text, False, "landed modules/_libraries/l_dep", results)
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/m_ops",
+                         "--wire", "modules/_libraries/l_dep")
+        expect("lockstep/land-ops", code, text, False, "landed modules/m_ops and 3 skill(s)", results)
+        hook_text = (target / ".githooks/pre-commit").read_text(encoding="utf-8")
+        if 'check_ops.py "${HOME}/.config/ops" || fail=1' not in hook_text:
+            results.append("FAIL gate-test lockstep/custom-hook-arg: source hook invocation arguments were not preserved")
+        if "ops-procedure/run-ops/scripts" in hook_text:
+            results.append("FAIL gate-test lockstep/no-bogus-proc-hook: invented a nonexistent script under procedure skill")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("lockstep/check-v1", code, text, False, "", results)
+        # 2. Upstream updates skill content and drops old-shape; --update updates skills and removes old skill + hook line.
+        write(source, "modules/m_ops/run.py", "V = 2\n")
+        write(source, f"{SKILLS_ROOT}/ops-procedure/run-ops/SKILL.md",
+              "---\nname: run-ops\nmetadata:\n  category: ops-procedure\n  version: \"2\"\n"
+              "  module: \"modules/m_ops\"\n  requires: \"ops-shape\"\n  gates: \"check_ops\"\n---\n# Run ops v2\n")
+        shutil.rmtree(source / SKILLS_ROOT / "ops-pattern/old-shape")
+        subprocess.run(["git", "-C", str(source), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(source), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+                        "-m", "v2"], check=True)
+        code, text = run(repo, LAND_MODULE, str(target), "land", "--from", str(source), "modules/m_ops",
+                         "--wire", "modules/_libraries/l_dep", "--update")
+        expect("lockstep/update-v2", code, text, False, "removed 1 unbound skill(s)", results)
+        if "# Run ops v2" not in (target / SKILLS_ROOT / "ops-procedure/run-ops/SKILL.md").read_text(encoding="utf-8"):
+            results.append("FAIL gate-test lockstep/skill-not-updated: --update did not replace owned skill with v2")
+        if (target / SKILLS_ROOT / "ops-pattern/old-shape").exists():
+            results.append("FAIL gate-test lockstep/dropped-skill-remains: --update did not remove unbound skill")
+        hook_text = (target / ".githooks/pre-commit").read_text(encoding="utf-8")
+        if "check_old.py" in hook_text:
+            results.append("FAIL gate-test lockstep/dropped-hook-remains: --update left stale hook line")
+        code, text = run(repo, LAND_MODULE, str(target), "--check")
+        expect("lockstep/check-v2", code, text, False, "", results)
+        # 3. Unland refuses while wired; unland m_ops removes module, skills and hook lines; then unland l_dep clears lockfile.
+        code, text = run(repo, LAND_MODULE, str(target), "unland", "modules/_libraries/l_dep")
+        expect("lockstep/unland-wired-refused", code, text, True, "REFUSED", results)
+        code, text = run(repo, LAND_MODULE, str(target), "unland", "modules/m_ops")
+        expect("lockstep/unland-ops", code, text, False, "unlanded modules/m_ops and removed 2 skill(s)", results)
+        if (target / "modules/m_ops").exists() or (target / SKILLS_ROOT / "ops-procedure/run-ops").exists():
+            results.append("FAIL gate-test lockstep/unland-leftovers: module or owned skills survived unland")
+        if "check_ops.py" in (target / ".githooks/pre-commit").read_text(encoding="utf-8"):
+            results.append("FAIL gate-test lockstep/unland-hook-leftover: hook line survived unland")
+        code, text = run(repo, LAND_MODULE, str(target), "unland", "modules/_libraries/l_dep")
+        expect("lockstep/unland-dep", code, text, False, "unlanded modules/_libraries/l_dep", results)
+        if (target / "adhd.lock").exists():
+            results.append("FAIL gate-test lockstep/empty-lock-remains: empty adhd.lock was not removed")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__)
@@ -1055,7 +1178,7 @@ def main(argv: list[str]) -> int:
              case_config_gate, case_gitignore_gate, case_product_files_gate,
              case_exchange_gate, case_task_file_gate, case_worker_file_gate, case_models_gate,
              case_framework_set_gate,
-             case_land_module_gate, case_land_entry, case_exchange_skills,
+             case_land_module_gate, case_land_entry, case_land_lockstep, case_exchange_skills,
              case_worker_machine)
     for fn in cases:
         fn(repo, results)

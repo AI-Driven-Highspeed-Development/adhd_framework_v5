@@ -4,13 +4,13 @@ description: >
   Use on every change, before and after implementing - the sanity check.
   A short quick list always runs, once before the change and once after;
   it catches destructive, unclear or problem-hiding work however small the
-  task. Full checks - clarity, blueprint alignment, placement, feasibility, edge
+  task, and decides which pieces go to a subagent. Full checks - clarity, blueprint alignment, placement, feasibility, edge
   cases, correctness, documents - run only when the quick list or the
   change itself triggers them. On FAIL before, work stops; on FAIL after,
   fix and re-check until PASS.
 metadata:
   category: dev-procedure
-  version: "6"
+  version: "7"
   requires: ""
   gates: review
 ---
@@ -18,7 +18,7 @@ metadata:
 # Sancheck impl
 
 ## When
-Every change, however small: the before half runs before the first edit, the after half runs before any statement that the work is finished. Invoked by `implement-code`, or directly. Input: the user request, the blueprint if one exists, and - for the after half - the diff and anything the before half wrote down. Output: a verdict for each half, PASS or FAIL. A concern either blocks or is listed as accepted by the user; it never passes silently. When the quick list flags nothing and no full check is triggered, nothing about this check needs to appear in the report.
+Every change, however small: the before half runs before the first edit, the after half runs before any statement that the work is finished. Invoked by `implement-code`, or directly. Input: the user request, the blueprint if one exists, and - for the after half - the diff and anything the before half wrote down. Output: a verdict for each half, PASS or FAIL. A concern either blocks or is listed as accepted by the user; it never passes silently. When the quick list flags nothing and no full check is triggered, nothing about this check needs to appear in the report beyond the tests and delegation statements of step 7.
 
 ## Steps
 
@@ -31,6 +31,7 @@ Before the change:
    - Is it reaching further than the request suggested - another module, a rule file (charter, skill, gate script), an interface other code uses? Run the full checks in step 2.
    - Does the request bend a rule for this one piece of work, or change a framework file in a way that breaks a principle? Refuse it, name the rule, and offer no exception or way around it (root charter, Part I, "Rules change only as rules").
    - Would this hide a problem instead of fixing it - a fallback, a broad `try`/`except`, a skipped test, a disabled check? Stop and say so to the user.
+   - If this repository carries a subagent delegation procedure in `REGISTRY.md`, decide now whether any piece of the work - the reading before it, a part of the change, or a review of the finished diff - carries its signals and hand that piece over by that procedure; otherwise do it here. Decide now, piece by piece, because once the files are read the work looks cheaper to finish alone than it is, and write the decision down for step 7.
 2. **Full checks - each one only when its trigger is present.**
    - **Clarity**, when the request is ambiguous: restate it in one short paragraph with every requirement testable as written, and list the questions it leaves open.
    - **Blueprint alignment**, when a blueprint covers this work: does the change match the blueprint's scope and design? A blueprint that turns out to be wrong is amended in the open, never quietly deviated from.
@@ -61,8 +62,8 @@ After the change:
      - Does the space go to what the reader needs, or to whatever was argued about in the chat?
    - **Documents in sync**, when the repository's shape or rules changed: the blueprint's Status line, any charter whose rule changed, and README.md when the human-facing story changed ("README.md is the one exempt file" - it may restate freely, and never points into the agent-facing files).
    - **Pattern conformance**, when pattern names were recorded: the diff actually follows them.
-7. **Tests statement.** Tests are written and run only when the blueprint or the user request asked for them. The report states either "tests: done - <what, result>" or "tests: not done - not requested".
-8. **Verdict.** PASS: the work may be called finished, citing the gate suite's output (`bash .githooks/pre-commit`) and the tests statement. FAIL: list every finding, fix them, then run the whole after half again - fixes can introduce new problems, so a partial re-check is not enough.
+7. **Tests and delegation statements.** Tests are written and run only when the blueprint or the user request asked for them. The report states either "tests: done - <what, result>" or "tests: not done - not requested". It also states "delegation: <each piece handed over, to which worker, and its ending>" or "delegation: none - <why no piece carried a signal>".
+8. **Verdict.** PASS: the work may be called finished, citing the gate suite's output (`bash .githooks/pre-commit`) and the two statements. FAIL: list every finding, fix them, then run the whole after half again - fixes can introduce new problems, so a partial re-check is not enough.
 
 ## Edge cases
 - The user declines to answer a blocking question and orders the work anyway: proceed with their acceptance on record, and name the open question in the final report.
@@ -77,4 +78,4 @@ After the change:
 - Both quick lists were answered, and every yes led to what it prescribes, and
 - every triggered full check has a result, and a before-half FAIL stopped the work, and
 - the after half ended in PASS after a complete pass, and
-- the report carries the gate suite's output and the tests statement.
+- the report carries the gate suite's output, the tests statement and the delegation statement.
