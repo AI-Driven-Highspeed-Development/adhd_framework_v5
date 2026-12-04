@@ -8,7 +8,7 @@ description: >
   diagram, or how the prose of any of them reads.
 metadata:
   category: dev-pattern
-  version: "3"
+  version: "4"
   requires: ""
   gates: check_blueprint_format
   applies-to: "blueprints/**"
@@ -28,6 +28,7 @@ blueprints/search-index/
 ├── 01-ARCHITECTURE.md    # how the pieces fit - same
 ├── 10-ranking.md         # how one piece works, 10 to 79, lowercase-hyphen
 ├── 11-storage.md
+├── stubs/                # optional: thin typed interface stubs (any language)
 └── 90-STATUS.md          # where it stands - the only file that changes freely
 ```
 
@@ -51,6 +52,7 @@ This work builds **a search index the docs site queries directly**, so ...
 - **A feature nobody asked for** is designed in its topic spec marked as waiting for a yes, and listed in the Open table of `90-STATUS.md` with what declining it removes.
 - **Artifacts are shown, not named**: a tree for where things live, three real lines for a format, mermaid for relationships with node ids that are real artifact ids, each diagram right after the paragraph naming its parts.
 - **Scaffolds** for the three required files and a topic spec are in [assets/templates/](assets/templates/).
+- **Optional `stubs/` subfolder** holds thin typed interface stubs in any language during design (`draft` or `active`), so topic specs point to real signatures instead of duplicating method tables; stubs move into `modules/` when implementation starts and are removed before marking the blueprint `built` or `superseded`.
 - **Every folder is held to the whole format.** The three required files, the topic-spec slots, the Assumes line and the section markers all apply. A folder missing one of them fails.
 
 ## Smells
@@ -66,6 +68,7 @@ Caught by `check_blueprint_format`, each as a FAIL or WARN line naming the file:
 - `WARN long-prose` - a paragraph over 450 characters, or more than three paragraphs in a row with nothing between them. Split the paragraph at a sentence, put an enumerable set into bullets, or move detail into a topic spec.
 - `WARN showing` - a file of three or more sections that shows no tree, excerpt or diagram (`00-VISION.md` and `90-STATUS.md` exempt).
 - `WARN tree-width` - a drawn tree past 80 columns. Move the overflow out of the comment column into a bullet; never reflow a quoted file.
+- `WARN stubs` - a `built`, `superseded` or `abandoned` blueprint still holds files in `stubs/`. Move them into `modules/` or remove `stubs/` before retiring.
 
 Review's job:
 

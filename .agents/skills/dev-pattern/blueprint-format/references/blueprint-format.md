@@ -43,7 +43,8 @@ One piece of design work per folder, `blueprints/<name>/`. Every file is numbere
 
 - `00-VISION.md`, `01-ARCHITECTURE.md`, `90-STATUS.md` are the three required files, at exactly those numbers, with exactly those names.
 - `10-` to `79-` hold topic specs, named lowercase-hyphen: `12-import-graph.md`, `31-wiring.md`. Grouping inside the range is the author's own - tens for one theme, twenties for another - and no doctrine governs it.
-- Every other filename is illegal. Not reserved for later, illegal: a number outside the table is rejected by the gate, which is what stops an empty slot from being colonised by a second copy of something that already has a home.
+- `stubs/` is an optional, language-neutral subfolder holding thin typed interface stubs (public names, parameter/return types and one-line docstrings, in any language) while the blueprint is `draft` or `active`, so topic specs can link directly to them instead of duplicating method tables. Stubs are not subject to Markdown slot or prose checks; they move into `modules/` when implementation begins and are removed before marking the blueprint `built`, `superseded` or `abandoned`.
+- Every other filename or subdirectory is illegal. Not reserved for later, illegal: any loose non-Markdown file, unknown subdirectory, or number outside the table is rejected by the gate, which is what stops an empty slot from being colonised by a second copy of something that already has a home.
 
 Uppercase names are framework slots and lowercase names are the author's own files. That is the whole convention, and it means a reader can tell at a glance which files the format demands and which ones this blueprint's author added.
 

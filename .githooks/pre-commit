@@ -1,23 +1,94 @@
 #!/usr/bin/env bash
 # Gate suite pre-commit: fail loud before any commit that breaks the framework.
 # Wired once via: git config core.hooksPath .githooks
+# Runs all independent read-only gates in parallel and collapses pre-existing
+# WARN lines by default; set PRECOMMIT_VERBOSE=1 to print every warning.
 set -u
 cd "$(git rev-parse --show-toplevel)"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
 fail=0
-python3 .agents/skills/dev-pattern/skill-format/scripts/check_skill.py .agents/skills || fail=1
-python3 .agents/skills/dev-pattern/skill-format/scripts/check_gates.py . || fail=1
-python3 .agents/skills/dev-pattern/charter-format/scripts/check_agents_md.py . || fail=1
-python3 .agents/skills/dev-procedure/author-agents-md/scripts/framework_set.py . --check || fail=1
-python3 .agents/skills/dev-procedure/create-module/scripts/land_module.py . --check || fail=1
-python3 .agents/skills/dev-pattern/module-shape/scripts/verify_modules.py . || fail=1
-python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --check || fail=1
-python3 .agents/skills/dev-pattern/citation-format/scripts/check_cif_references.py . || fail=1
-python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py . || fail=1
-python3 .agents/skills/dev-pattern/composition-root-shape/scripts/check_env_reads.py . || fail=1
-python3 .agents/skills/dev-pattern/composition-root-shape/scripts/check_config.py . || fail=1
-python3 .agents/skills/dev-procedure/generate-gitignore/scripts/generate_gitignore.py . --check || fail=1
-python3 .agents/skills/dev-pattern/gitignore-format/scripts/check_gitignore.py . || fail=1
-python3 .agents/skills/dev-pattern/module-exchange/scripts/check_exchange.py . || fail=1
+count=0
+pids=()
+
+gate() {
+  count=$((count + 1))
+  local idx
+  idx=$(printf "%02d" "$count")
+  (
+    "$@" >"$tmp/$idx.out" 2>&1
+    echo $? >"$tmp/$idx.rc"
+  ) &
+  pids+=("$!")
+}
+
+gate python3 .agents/skills/dev-pattern/skill-format/scripts/check_skill.py .agents/skills || fail=1
+gate python3 .agents/skills/dev-pattern/skill-format/scripts/check_gates.py . || fail=1
+gate python3 .agents/skills/dev-pattern/charter-format/scripts/check_agents_md.py . || fail=1
+gate python3 .agents/skills/dev-procedure/author-agents-md/scripts/framework_set.py . --check || fail=1
+gate python3 .agents/skills/dev-procedure/create-module/scripts/land_module.py . --check || fail=1
+gate python3 .agents/skills/dev-pattern/module-shape/scripts/verify_modules.py . || fail=1
+gate python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --check || fail=1
+gate python3 .agents/skills/dev-pattern/citation-format/scripts/check_cif_references.py . || fail=1
+gate python3 .agents/skills/dev-pattern/blueprint-format/scripts/check_blueprint_format.py . || fail=1
+gate python3 .agents/skills/dev-pattern/composition-root-shape/scripts/check_env_reads.py . || fail=1
+gate python3 .agents/skills/dev-pattern/composition-root-shape/scripts/check_config.py . || fail=1
+gate python3 .agents/skills/dev-procedure/generate-gitignore/scripts/generate_gitignore.py . --check || fail=1
+gate python3 .agents/skills/dev-pattern/gitignore-format/scripts/check_gitignore.py . || fail=1
+gate python3 .agents/skills/dev-pattern/module-exchange/scripts/check_exchange.py . || fail=1
+
+for pid in "${pids[@]}"; do
+  wait "$pid" || true
+done
+
+# Paths changed in the index or working tree: keep warnings for those visible.
+changed="$(git diff --name-only HEAD 2>/dev/null || true)"
+changed_cached="$(git diff --cached --name-only 2>/dev/null || true)"
+touched="$(printf "%s\n%s\n" "$changed" "$changed_cached" | sort -u)"
+
+verbose="${PRECOMMIT_VERBOSE:-0}"
+suppressed=0
+
+for i in $(seq -w 1 "$count"); do
+  rc="$(cat "$tmp/$i.rc" 2>/dev/null || echo 1)"
+  if [ "$rc" != "0" ]; then
+    fail=1
+    cat "$tmp/$i.out"
+    continue
+  fi
+  if [ "$verbose" = "1" ]; then
+    cat "$tmp/$i.out"
+    continue
+  fi
+  while IFS= read -r line; do
+    if [[ "$line" == WARN\ * ]]; then
+      keep=0
+      if [ -n "$touched" ]; then
+        while IFS= read -r rel; do
+          [ -z "$rel" ] && continue
+          if [[ "$line" == *" $rel:"* || "$line" == *" $rel "* || "$line" == *" $rel" ]]; then
+            keep=1
+            break
+          fi
+        done <<< "$touched"
+      fi
+      if [ "$keep" = "1" ]; then
+        printf "%s\n" "$line"
+      else
+        suppressed=$((suppressed + 1))
+      fi
+    else
+      printf "%s\n" "$line"
+    fi
+  done < "$tmp/$i.out"
+done
+
+if [ "$suppressed" -gt 0 ]; then
+  echo "pre-commit: $suppressed pre-existing warning(s) suppressed; set PRECOMMIT_VERBOSE=1 to show all"
+fi
+
 if [ "$fail" != 0 ]; then
   echo "pre-commit: gate suite FAILED - fix the FAIL lines above, then commit again"
   exit 1

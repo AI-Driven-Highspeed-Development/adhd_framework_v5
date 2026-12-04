@@ -68,6 +68,8 @@ MERMAID_TOKEN_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 ASSUMES_HEAD_LINES = 12
 CORE_FILES = ("00-VISION.md", "01-ARCHITECTURE.md", "90-STATUS.md")
 SPEC_RE = re.compile(r"^([1-7]\d)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+STUBS_DIR = "stubs"
+STUBS_RETIRED_STATUSES = ("built", "superseded", "abandoned")
 MARKER_HINT = " ".join(MARKERS)
 # A "paragraph" for the long-prose warnings: a line that is none of the
 # structures a reader can scan.
@@ -95,8 +97,10 @@ def blueprint_dirs(repo: Path) -> list[Path]:
 
 
 def blueprint_files(repo: Path) -> list[Path]:
-    blueprints = repo / "blueprints"
-    return sorted(blueprints.rglob("*.md")) if blueprints.is_dir() else []
+    files: list[Path] = []
+    for folder in blueprint_dirs(repo):
+        files.extend(sorted(p for p in folder.iterdir() if p.is_file() and p.suffix == ".md"))
+    return files
 
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
@@ -156,13 +160,40 @@ def check_status_line(repo: Path, f: Path, violations: list[str]) -> None:
 
 
 def check_slots(repo: Path, folder: Path, violations: list[str]) -> None:
-    for f in sorted(folder.glob("*.md")):
-        if f.name in CORE_FILES or SPEC_RE.match(f.name):
+    for item in sorted(folder.iterdir()):
+        if item.is_dir():
+            if item.name == STUBS_DIR:
+                continue
+            violations.append(f"FAIL slot {item.relative_to(repo)}: not a legal blueprint subdirectory - "
+                              f"only '{STUBS_DIR}/' is allowed inside a blueprint folder for design-stage "
+                              f"interface stubs")
             continue
-        violations.append(f"FAIL slot {f.relative_to(repo)}: not a legal blueprint filename - the slots are "
-                          f"{', '.join(CORE_FILES)} and lowercase topic specs numbered 10 to 79. Every "
-                          f"other number is illegal rather than free, which is what keeps an unused one "
-                          f"from being filled by a second copy of something that already has a home")
+        if item.name in CORE_FILES or SPEC_RE.match(item.name):
+            continue
+        violations.append(f"FAIL slot {item.relative_to(repo)}: not a legal blueprint filename - the slots are "
+                          f"{', '.join(CORE_FILES)}, lowercase topic specs numbered 10 to 79, and an optional "
+                          f"'{STUBS_DIR}/' subfolder for interface stubs. Every other name is illegal rather "
+                          f"than free, which is what keeps an unused slot from being filled by a second copy "
+                          f"of something that already has a home")
+
+
+def check_stubs_lifecycle(repo: Path, folder: Path, warnings: list[str]) -> None:
+    stubs = folder / STUBS_DIR
+    if not stubs.is_dir():
+        return
+    if not any(p.is_file() for p in stubs.rglob("*")):
+        return
+    status_file = folder / "90-STATUS.md"
+    if not status_file.is_file():
+        return
+    found = STATUS_ANY_RE.search(status_file.read_text(encoding="utf-8"))
+    if not found:
+        return
+    status = found.group(0).split(":", 1)[1].strip()
+    if status in STUBS_RETIRED_STATUSES:
+        warnings.append(f"WARN stubs {stubs.relative_to(repo)}: blueprint status is {status!r} but "
+                        f"'{STUBS_DIR}/' still holds ungraduated file(s) - move them into modules/ or "
+                        f"remove '{STUBS_DIR}/' before retiring")
 
 
 def check_core_files(repo: Path, folder: Path, violations: list[str]) -> None:
@@ -305,6 +336,7 @@ def main(argv: list[str]) -> int:
     for folder in folders:
         check_slots(repo, folder, violations)
         check_core_files(repo, folder, violations)
+        check_stubs_lifecycle(repo, folder, warnings)
         for f in sorted(folder.glob("*.md")):
             check_assumes(repo, f, violations)
             for n, ph in leftover_placeholders(f.read_text(encoding="utf-8")):

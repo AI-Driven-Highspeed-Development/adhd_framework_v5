@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-12-03 12:11_
+_generated: 2026-12-04 13:40_
 
 ## Modules
 
@@ -34,7 +34,7 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | name | category | version | gates | what it is for |
 |---|---|---|---|---|
 | author-agents-md | dev-procedure | 6 | check_agents_md,framework_set | Use when creating or editing any AGENTS.md file in this repo - the repo root constitution or any module charter (any nesting depth; modules hold... |
-| author-blueprint | dev-procedure | 9 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
+| author-blueprint | dev-procedure | 10 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
 | author-pattern | dev-procedure | 3 | check_skill, check_gates, check_cif_references, generate_registry, review | Use when writing, changing or removing a pattern skill - a skill under .agents/skills/<area>-pattern/ that fixes the shape one kind of thing takes in... |
 | author-skill | dev-procedure | 4 | check_skill | Use when creating or revising a procedure skill anywhere under .agents/skills/<area>-procedure/. |
 | create-module | dev-procedure | 5 | verify_modules,check_agents_md,generate_registry, land_module | Use when adding a module to the tree under modules/, of any kind and at any depth, or when deciding whether a new thing is a module at all and which... |

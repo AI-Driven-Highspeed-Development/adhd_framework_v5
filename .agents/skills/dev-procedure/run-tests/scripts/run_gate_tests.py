@@ -406,6 +406,37 @@ def case_blueprint_gate(repo: Path, results: list[str]) -> None:
         expect(f"check_blueprint_format/{name}", code, text, True, needle, results)
     code, text = run(repo, CHECK_BLUEPRINTS, str(repo))
     expect("check_blueprint_format/real-blueprints-clean", code, text, False, "", results)
+    # Language-neutral stubs/ subfolder: allowed while active, rejects other subdirs or loose code, warns when built.
+    def make_bp(root: Path, status: str) -> None:
+        body = (f"# Demo\n\nStatus: {status}\n\nAssumes: nothing beyond the root charter\n\n"
+                "## 🎯 Goal\n\n**Demo lead.**\n")
+        for name in ("00-VISION.md", "01-ARCHITECTURE.md", "90-STATUS.md"):
+            write(root, f"blueprints/demo/{name}", body)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        make_bp(root, "active")
+        write(root, "blueprints/demo/stubs/store.py", "class Store:\n    pass\n")
+        write(root, "blueprints/demo/stubs/api.ts", "export interface Api {}\n")
+        code, text = run(repo, CHECK_BLUEPRINTS, str(root))
+        expect("check_blueprint_format/stubs-active-ok", code, text, False, "", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        make_bp(root, "active")
+        write(root, "blueprints/demo/extra/foo.py", "x = 1\n")
+        code, text = run(repo, CHECK_BLUEPRINTS, str(root))
+        expect("check_blueprint_format/illegal-subdir", code, text, True, "FAIL slot blueprints/demo/extra", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        make_bp(root, "active")
+        write(root, "blueprints/demo/loose.py", "x = 1\n")
+        code, text = run(repo, CHECK_BLUEPRINTS, str(root))
+        expect("check_blueprint_format/loose-code-at-root", code, text, True, "FAIL slot blueprints/demo/loose.py", results)
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        make_bp(root, "built")
+        write(root, "blueprints/demo/stubs/store.py", "class Store:\n    pass\n")
+        code, text = run(repo, CHECK_BLUEPRINTS, str(root))
+        expect("check_blueprint_format/stubs-built-warns", code, text, False, "WARN stubs blueprints/demo/stubs", results)
 
 
 def case_unrun_gate(repo: Path, results: list[str]) -> None:

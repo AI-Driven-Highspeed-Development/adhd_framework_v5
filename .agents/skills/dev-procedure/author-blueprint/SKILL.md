@@ -11,7 +11,7 @@ description: >
   gets before it counts as done.
 metadata:
   category: dev-procedure
-  version: "9"
+  version: "10"
   requires: "blueprint-format, sancheck-impl, generate-registry"
   gates: check_blueprint_format
 ---
@@ -29,7 +29,7 @@ Any work under `blueprints/`: opening a new blueprint folder, writing a topic sp
 5. **Create the folder and its three required files** by copying blueprint-format's `assets/templates/`. Topic specs come as detail arrives.
 6. **Write `00-VISION.md` as a story**, in the order its template lays out: what the work produces, the situation today with every named thing introduced, the root cause with symptoms as examples, the alternatives a reader would raise, the end state as answers mirroring the problems, then limits and non-goals of the idea. Test every sentence: would it stay true if the design changed and the goal did not? If not, move it to the architecture file or a spec.
 7. **Write `01-ARCHITECTURE.md` as the shape**: the pieces in a diagram, the directory tree, one entry per piece linking its spec, and one real request from the consuming product walked through the pieces as a sequence diagram. When an entry grows into paragraphs, move it into a topic spec.
-8. **Write one topic spec per piece**, with each requirement as a heading stating it, so someone who reads only the spec and its Assumes links can implement the piece.
+8. **Write one topic spec per piece**, with each requirement as a heading stating it, so someone who reads only the spec and its Assumes links can implement the piece. When a piece defines a new public interface, put a thin typed signature stub (any language) under `stubs/` in the blueprint folder and point to it from the topic spec instead of duplicating full method tables in Markdown; move the stub into `modules/` when implementation begins and remove `stubs/` before marking the blueprint `built`.
 9. **Mark every feature that answers no observed problem as waiting for the owner.** Design it in its spec if useful, say in that section that it waits for a yes, make sure declining it means only deleting its code, and list it in the Open table of `90-STATUS.md`. Ask the owner about the table as a whole rather than one feature at a time.
 10. **Write every decided question into a decision section of the file that raised it**, and treat it as a to-do. When its rule has moved into the charter, skill, pattern or code comment that enforces it, delete the blueprint's copy in the same change. Nothing outside the blueprint folder ever cites one.
 11. **Keep `90-STATUS.md` short and current**: one bold sentence for the state of the whole work, step states, one next action, the Open section, and the evidence that finished steps were verified.
