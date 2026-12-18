@@ -17,7 +17,7 @@ metadata:
 # Module shape
 
 ## When
-Any work that touches a module under `modules/`, at any depth: creating one, adding code to one, moving code between a module and its `internal/`, adding an import, joining modules in a binding, or deciding where the module's runtime files go. Creating a module has its own procedure, `create-module`, which requires this pattern; editing an existing one needs only this pattern. The kinds, their places and the laws on what each may import are stated once in the [root charter](../../../../AGENTS.md), Part I, sections The module system, Storage and config, and Naming. This pattern shows what following them looks like on disk and does not restate them.
+Any work that touches a module under `modules/`, at any depth: creating one, adding code to one, moving code between a module and its `internal/`, adding an import, joining modules in a binding, or deciding where the module's runtime files go. Creating a module has its own procedure, `create-module`, which requires this pattern; editing an existing one needs only this pattern. The kinds, their places and the laws on what each may import are stated once in the [root charter](../../../../AGENTS.md), Part I, sections The module system and Storage and config. This pattern shows what following them looks like on disk and fixes module naming.
 
 ## The way
 A correct tree, drawn from the gate's [legal fixture](assets/fixtures/legal/) plus the charter every real module carries:
@@ -46,11 +46,12 @@ modules/
 
 Each part, and what makes it correct:
 
-- **The directory's prefix is its kind,** and the kind fixes where it sits (module law 7): an operation at the top or inside an operation, an extension directly inside an operation, a binding at the top, a library, contract or entry directly in its grouping folder. The name after the prefix follows the charter's Naming section.
+- **The directory's prefix is its kind,** and the kind fixes where it sits (module law 2): an operation at the top or inside an operation, an extension directly inside an operation, a binding at the top, a library, contract or entry directly in its grouping folder.
+- **Naming:** module names use their kind's prefix and add only new information — no ancestor echo (`m_warehouse/m_stock`, never `m_warehouse/m_warehouse_stock`) and no filler suffixes (`_system`, `_core`, `_utils` name nothing). The prefix is not an echo of the grouping folder: `_libraries/l_dates` keeps its `l_`, so an import line, a log, or the registry says the kind without the path.
 - **`AGENTS.md` is the module's charter,** for every kind except an entry, which is one file. Its sections are fixed by [charter-format](../charter-format/).
 - **Files outside `internal/` are the public surface.** Everything another module may import lives there.
 - **`internal/` is private** to the module holding it: its parent, its children, a binding and an entry do not import it either. Anything another module needs moves into a public file.
-- **An operation's imports point down, never up or sideways** (module law 8): its own files, the operations inside its subtree, libraries and contracts, spelled from `modules.` or relative. Whatever it needs from elsewhere arrives as a port - a constructor parameter typed by a contract's Protocol:
+- **An operation's imports point down, never up or sideways** (module law 3): its own files, the operations inside its subtree, libraries and contracts, spelled from `modules.` or relative. Whatever it needs from elsewhere arrives as a port - a constructor parameter typed by a contract's Protocol:
 
 ```python
 from modules._contracts.c_memory.memory import MemoryPort
@@ -60,10 +61,10 @@ class Agent:
         self.store = memory or Store()  # a default that keeps the agent correct without memory
 ```
 
-- **An extension is handed in, never imported by its parent** (module law 9). Whoever builds the parent - a binding or an entry - passes the extension's callables to the parent's constructor; the parent calls them without knowing whose they are.
-- **A binding joins modules and holds the logic of joining them** (module law 10): it may import any public file of an operation, extension, library, contract or other binding, so long as bindings never import each other in a circle.
-- **A library and a contract import only their own kind** (module law 11): a library also imports installed packages and keeps no state; a contract imports the standard library and holds only value types, exceptions and Protocols.
-- **Only an entry reads settings and secrets, and only an entry loads code by name** (module law 12). Its shape is [composition-root-shape](../composition-root-shape/).
+- **An extension is handed in, never imported by its parent** (module law 4). Whoever builds the parent - a binding or an entry - passes the extension's callables to the parent's constructor; the parent calls them without knowing whose they are.
+- **A binding joins modules and holds the logic of joining them** (module law 5): it may import any public file of an operation, extension, library, contract or other binding, so long as bindings never import each other in a circle.
+- **A library and a contract import only their own kind** (module law 6): a library also imports installed packages and keeps no state; a contract imports the standard library and holds only value types, exceptions and Protocols.
+- **Only an entry reads settings and secrets, and only an entry loads code by name** (module law 7). Its shape is [composition-root-shape](../composition-root-shape/).
 - **Nothing the running system writes lives in the subtree.** The module writes under the state path it is handed, `project/state/<module_path>/`; instance settings and any content authored elsewhere arrive as values or paths it is handed too (root charter, Storage and config).
 - **Files a build or a tool writes into the subtree are ignored by the module's own `.gitignore`**, never by a line in the root file; where each ignore rule goes is [gitignore-format](../gitignore-format/).
 - **The module's folders under `project/` carry its whole path,** grouping folder included, so renaming or deleting the module leaves a folder the gate reports; the top of `project/` holds only the four folders the root charter's Storage and config section names:
@@ -97,7 +98,7 @@ A binding that keeps the structure on purpose says so in its charter, and the wa
 Caught by `verify_modules`, each as a FAIL line naming the file:
 
 - `kind-place`: a module sits where its kind may not, a name under `modules/` has no kind's prefix, or `modules/` holds an underscore folder other than the three groupings.
-- `loose-file`: code sits directly under `modules/` or in a grouping folder outside its kind (module law 6). `import-loose`: a module imports such code.
+- `loose-file`: code sits directly under `modules/` or in a grouping folder outside its kind (module law 1). `import-loose`: a module imports such code.
 - `import-parent`: a child imports its parent or an ancestor. Take what it needs as a constructor argument typed by a contract.
 - `import-extension`: an operation imports an extension - its own or another's. Hand the extension in from the binding or entry.
 - `import-graph`: any other import a kind may not make - an operation importing a sibling or a binding, an extension importing an operation other than its parent, a library importing an operation. Two operations that must cooperate are joined by a binding above them, or one becomes the other's parent.
@@ -131,7 +132,7 @@ Review's job, because no script sees them:
 
 - the `modules/` tree for kinds and places: each prefix where its kind may sit, the three grouping folders, and `internal/` rules;
 - every `.py` file under `.agents/skills/` and `modules/` for imports crossing between skills and modules;
-- every `.py` file under `modules/` as a syntax tree for the import graph of module laws 8 to 12, including imports of code in no module, imports into another module's `internal/`, dynamic imports, and what a contract defines;
+- every `.py` file under `modules/` as a syntax tree for the import graph of module laws 3 to 7, including imports of code in no module, imports into another module's `internal/`, dynamic imports, and what a contract defines;
 - every file directly under `modules/` and the grouping folders for loose code;
 - the repository root's names against Part II's Root names table, without opening the files;
 - the top of `project/`, and the folders under `project/state/` and `project/playground/`: the first level, the grouping folders, then every module-prefixed folder below a mirrored one. Other names below are the module's own content and are not walked. Files under `project/config/` are checked by composition-root-shape's gate.
@@ -139,7 +140,7 @@ Review's job, because no script sees them:
 What it deliberately leaves alone or treats specially:
 
 - `from modules import m_x` is judged by the name it pulls out, the same as `import modules.m_x`. Code that puts one of its own folders on the import path and imports it by a bare name is not followed.
-- Branching on a port's object, a port's default and how hooks behave are not visible in imports and stay review's job; module law 6 is checked only at the top of `modules/` and in the grouping folders.
+- Branching on a port's object, a port's default and how hooks behave are not visible in imports and stay review's job; module law 1 is checked only at the top of `modules/` and in the grouping folders.
 - The warnings read only a binding's own charter, and only the backticked codes under its `## Kept warnings` heading.
 - Trees under `assets/fixtures/` hold deliberate violations, so the gate skips them when walking the real repo and checks them when pointed at one directly.
 - `--emit-facts` prints the modules with their kinds, who imports whom and the warnings as JSON for `generate-registry`, which is the one place "what counts as a module" is decided.

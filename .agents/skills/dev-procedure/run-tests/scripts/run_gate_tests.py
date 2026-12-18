@@ -149,6 +149,29 @@ def case_skills_gate(repo: Path, results: list[str]) -> None:
                   f"---\n\n# Run thing\n\n## When\nAlways.\n\n## DONE means\n- done\n")
             code, text = run(repo, CHECK_SKILL, str(root))
             expect(f"check_skill/{name}", code, text, bool(needle), needle, results)
+    for name, cat, hooks, is_pat, needle in (
+        ("hooks-ops-ok", "ops-procedure", "before-work, implement, after-work", False, ""),
+        ("hooks-domain-ok", "domain-procedure", "after-work", False, ""),
+        ("hooks-dev-forbidden", "dev-procedure", "before-work", False, "metadata.hooks is allowed only"),
+        ("hooks-pattern-forbidden", "ops-pattern", "before-work", True, "metadata.hooks is allowed only"),
+        ("hooks-unknown", "ops-procedure", "before-work, deploy", False, "unknown metadata.hooks stage"),
+        ("hooks-duplicate", "ops-procedure", "before-work, before-work", False, "duplicate metadata.hooks stage"),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            if is_pat:
+                write(root, f"{cat}/my-pat/SKILL.md",
+                      f"---\nname: my-pat\ndescription: >\n  What shape? Use when editing.\nmetadata:\n"
+                      f"  category: {cat}\n  version: \"1\"\n  hooks: \"{hooks}\"\n"
+                      f"  applies-to: \"x/**\"\n  gates: review\n---\n\n# My pat\n\n## When\nA.\n\n"
+                      f"## The way\nB.\n\n## Smells\nC.\n\n## Related\nD.\n\n## DONE means\n- ok\n")
+            else:
+                write(root, f"{cat}/run-thing/SKILL.md",
+                      f"---\nname: run-thing\ndescription: >\n  Use when running it.\nmetadata:\n"
+                      f"  category: {cat}\n  version: \"1\"\n  hooks: \"{hooks}\"\n  gates: review\n"
+                      f"---\n\n# Run thing\n\n## When\nAlways.\n\n## DONE means\n- done\n")
+            code, text = run(repo, CHECK_SKILL, str(root))
+            expect(f"check_skill/{name}", code, text, bool(needle), needle, results)
     code, text = run(repo, CHECK_SKILL, str(repo / SKILLS_ROOT))
     expect("check_skill/real-tree-clean", code, text, False, "", results)
 
@@ -839,12 +862,13 @@ def case_task_file_gate(repo: Path, results: list[str]) -> None:
     expect("check_task_file/real-repo-clean", code, text, False, "", results)
 
 
-# A record as the entry writes it: the base file names the worker, the endpoint and the call; a type
-# file names the type and the hash, and carries what the runs under that configuration have shown.
+# A record as the entry writes it: the base file names the worker, the endpoint and the call; a living
+# type file names the type and carries its model, last run, probe, clean runs, and evidence config tags.
 A_BASE = ("# Worker: {name}\nEndpoint: qwen-coder\n"
           "Called: the entry modules/_entries/e_agent_worker.py, run with --worker {name}, --type-dir <type "
           "folder> and a task file\n\n## Route facts\n- none recorded.\n")
-A_TYPE = ("# {type} under {hash}\n{probed}\n\n## Ready\n- {ready}\n\n"
+A_TYPE = ("# {type}\nModel: Qwen3-Coder-480B\n{last_run}\n{probed}\n{clean_runs}\n\n"
+          "## Ready\n- {ready}\n\n"
           "## Trusted to report\n- none yet.\n\n## Pairs\n- none yet.\n")
 
 
@@ -860,7 +884,7 @@ def case_worker_file_gate(repo: Path, results: list[str]) -> None:
     code, text = run(repo, CHECK_WORKER_FILE, "--enums")
     expect("check_worker_file/enums", code, text, False, "Counter: ", results)
     # Assembled in temp, so no home folder is written to. 1. A record as the first dispatch leaves it:
-    # a base file, and a type file no run has tried.
+    # a base file, and a living type file no run has tried.
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write(root, "models.toml",
@@ -868,9 +892,9 @@ def case_worker_file_gate(repo: Path, results: list[str]) -> None:
               'thinking = true\ncost = "free"\n')
         worker = root / "workers" / "qwen-3-coder"
         write(worker, "WORKER.md", A_BASE.format(name="qwen-3-coder"))
-        write(worker, "code-edit.0f1e2d3c4b5a.md",
-              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
-                            ready="untested"))
+        write(worker, "code-edit.md",
+              A_TYPE.format(type="code-edit", last_run="Last run: none", probed="Probed: not yet",
+                            clean_runs="Clean runs: 0 (config none)", ready="untested"))
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/fresh-dispatch-opens", code, text, False, "", results)
         # 2. One record file on its own is read by its name.
@@ -878,18 +902,19 @@ def case_worker_file_gate(repo: Path, results: list[str]) -> None:
         expect("check_worker_file/one-base-file", code, text, False, "", results)
         # 3. A section the type file does not hold, and a section with nothing under it: the same two
         #    labels the base file carries.
-        record = worker / "code-edit.0f1e2d3c4b5a.md"
+        record = worker / "code-edit.md"
         record.write_text(record.read_text() + "\n## Route facts\n- a fact.\n")
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/type-section-name", code, text, True, "FAIL section-name", results)
-        record.write_text(A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
+        record.write_text(A_TYPE.format(type="code-edit", last_run="Last run: none", probed="Probed: not yet",
+                                        clean_runs="Clean runs: 0 (config none)",
                                         ready="untested").replace("## Trusted to report\n- none yet.\n",
                                                                   "## Trusted to report\n"))
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/type-section-silent", code, text, True, "FAIL section-silent", results)
-        write(worker, "code-edit.0f1e2d3c4b5a.md",
-              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a", probed="Probed: not yet",
-                            ready="untested"))
+        write(worker, "code-edit.md",
+              A_TYPE.format(type="code-edit", last_run="Last run: none", probed="Probed: not yet",
+                            clean_runs="Clean runs: 0 (config none)", ready="untested"))
         # 4. The machine folder holds no `models.toml`: the endpoint names are the models gate's to
         #    check, so the records are checked for shape and the gate says in a WARN line that it
         #    skipped the names.
@@ -1094,9 +1119,11 @@ def case_worker_machine(repo: Path, results: list[str]) -> None:
               'thinking = true\ncost = "free"\n')
         worker = root / "workers" / "qwen-3-coder"
         write(worker, "WORKER.md", A_BASE.format(name="qwen-3-coder"))
-        write(worker, "code-edit.0f1e2d3c4b5a.md",
-              A_TYPE.format(type="code-edit", hash="0f1e2d3c4b5a",
-                            probed="Probed: 2026-11-30, by run 20261130-1015", ready="untested"))
+        write(worker, "code-edit.md",
+              A_TYPE.format(type="code-edit",
+                            last_run="Last run: 2026-11-30, run 20261130-1015, config 0f1e2d3c4b5a",
+                            probed="Probed: 2026-11-30, by run 20261130-1015, config 0f1e2d3c4b5a",
+                            clean_runs="Clean runs: 1 (config 0f1e2d3c4b5a)", ready="untested"))
         # 1. The machine folder as it stands: clean.
         code, text = run(repo, CHECK_WORKER_FILE, str(root))
         expect("check_worker_file/machine-clean", code, text, False, "", results)

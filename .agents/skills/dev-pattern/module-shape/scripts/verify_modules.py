@@ -6,7 +6,7 @@ One job: is the module tree legal. The registry generator is a separate skill
 module", its kind, and who imports whom have exactly one implementation.
 
 Checks:
-- kinds and places (module law 7): the top of modules/ holds operations (m_),
+- kinds and places (module law 2): the top of modules/ holds operations (m_),
   bindings (b_) and the three groupings _contracts/, _entries/, _libraries/;
   each grouping holds only its own kind (c_ dirs, e_*.py files, l_ dirs); an
   operation holds child operations and extensions (x_); nothing else holds a
@@ -16,11 +16,11 @@ Checks:
 - skill-module imports: scripts under the skills tree never import modules'
   code, and code under modules/ never imports skills (framework files and
   runtime packs never import each other - root charter, Operating discipline).
-- import graph (module laws 8 to 12): what each kind may import; nothing
+- import graph (module laws 3 to 7): what each kind may import; nothing
   imports an entry; no cycle among libraries, contracts or bindings; a
   contract imports only contracts and the standard library and defines no
   top-level function; only an entry imports dynamically.
-- loose files (module law 6): no file sits directly under modules/ or a
+- loose files (module law 1): no file sits directly under modules/ or a
   grouping folder outside its kind.
 - project/: its top level holds only config/, share/, state/ and playground/,
   and each module-named folder under state/ and playground/ mirrors a module
@@ -75,7 +75,7 @@ UNTRACKED_NOISE = frozenset({".git", ".venv", "__pycache__", ".env"})
 KIND_WORDS = frozenset({"entry", "tool"})
 PROJECT_AREAS = frozenset({"config", "share", "state", "playground"})
 
-# Module law 7: a directory's prefix names its kind.
+# Module law 2: a directory's prefix names its kind.
 DIR_KINDS = {"m_": "operation", "x_": "extension", "b_": "binding",
              "l_": "library", "c_": "contract"}
 # The three groupings at the top of modules/, and the prefix each holds.
@@ -83,7 +83,7 @@ GROUPS = {"_libraries": "l_", "_contracts": "c_", "_entries": "e_"}
 TOP_KINDS = frozenset({"operation", "binding"})
 # What a module of each kind may hold as a child module directory.
 HOLDS = {"operation": frozenset({"operation", "extension"})}
-# Module laws 8 to 11: the kinds each kind may import, besides its own files.
+# Module laws 3 to 6: the kinds each kind may import, besides its own files.
 MAY_IMPORT = {
     "operation": frozenset({"library", "contract"}),  # plus its own subtree's operations
     "extension": frozenset({"library", "contract"}),  # plus its direct parent
@@ -282,22 +282,22 @@ class Graph:
         if their_kind == "entry":
             self.violations.append(
                 f"FAIL import-entry {where}: imports {shown}, an entry - nothing imports an entry "
-                f"(module law 12), so the settings and secrets it reads end where they are read")
+                f"(module law 7), so the settings and secrets it reads end where they are read")
             return True
         if self._allowed(me, my_kind, them, their_kind):
             return False
         if my_kind == "operation" and me[:len(them)] == them:
             reason = (f"{show(them, their_kind)} is its own ancestor - a child knows nothing above "
-                      f"it (module law 8); take what it needs as a constructor argument typed by "
+                      f"it (module law 3); take what it needs as a constructor argument typed by "
                       f"a contract")
             code = "import-parent"
         elif my_kind == "operation" and their_kind == "extension":
             reason = (f"{show(them, their_kind)} is an extension - no operation imports an "
-                      f"extension (module law 9); the binding or entry that builds this operation "
+                      f"extension (module law 4); the binding or entry that builds this operation "
                       f"hands the extension's hooks in")
             code = "import-extension"
         else:
-            reason = (f"{article(my_kind)} {my_kind} may not import {article(their_kind)} {their_kind} there - see module laws 8 to 11 "
+            reason = (f"{article(my_kind)} {my_kind} may not import {article(their_kind)} {their_kind} there - see module laws 3 to 6 "
                       f"for what each kind may import")
             code = "import-graph"
         self.violations.append(f"FAIL {code} {where}: imports {shown}; {reason}")
@@ -376,7 +376,7 @@ def kept_warnings(charter: Path) -> set[str]:
 
 
 def lint_tree(repo: Path) -> tuple[list[tuple[str, str, bool, str]], list[str]]:
-    """Every module with its kind (module law 7), and every directory or file
+    """Every module with its kind (module law 2), and every directory or file
     sitting where no kind may sit."""
     mods = repo / "modules"
     rows: list[tuple[str, str, bool, str]] = []
@@ -390,7 +390,7 @@ def lint_tree(repo: Path) -> tuple[list[tuple[str, str, bool, str]], list[str]]:
         rel = child.relative_to(repo).as_posix()
         if child.is_file():
             v.append(f"FAIL loose-file {rel}: a file directly under modules/ belongs to no module - "
-                     f"a folder that groups modules holds no code (module law 6); move it into the "
+                     f"a folder that groups modules holds no code (module law 1); move it into the "
                      f"module that owns it, or into modules/_entries/ if it starts a process")
         elif child.name in GROUPS:
             _lint_group(repo, child, rows, v)
@@ -399,7 +399,7 @@ def lint_tree(repo: Path) -> tuple[list[tuple[str, str, bool, str]], list[str]]:
             _lint_inside(repo, child, dir_kind(child.name), rows, v)
         else:
             v.append(f"FAIL kind-place {rel}: the top of modules/ holds only operations (m_), "
-                     f"bindings (b_) and the groupings {groups} (module law 7)")
+                     f"bindings (b_) and the groupings {groups} (module law 2)")
     for ch in mods.rglob("AGENTS.md"):
         if "internal" in ch.relative_to(mods).parts:
             v.append(f"FAIL internal {ch.relative_to(repo)}: internal/ is never chartered")
@@ -418,14 +418,14 @@ def _lint_group(repo: Path, group: Path, rows: list, v: list[str]) -> None:
                 rows.append((rel, kind, False, ""))
             else:
                 v.append(f"FAIL kind-place {rel}: modules/_entries/ holds only entry files named "
-                         f"e_<name>.py (module law 7); code an entry calls belongs in a module")
+                         f"e_<name>.py (module law 2); code an entry calls belongs in a module")
             continue
         if item.is_dir() and item.name.startswith(prefix):
             rows.append((rel, kind, (item / "AGENTS.md").is_file(), ""))
             _lint_inside(repo, item, kind, rows, v)
         else:
             v.append(f"FAIL kind-place {rel}: modules/{group.name}/ holds only {kind} directories "
-                     f"named {prefix}<name> (module law 7)")
+                     f"named {prefix}<name> (module law 2)")
 
 
 def _lint_inside(repo: Path, folder: Path, kind: str, rows: list, v: list[str],
@@ -445,7 +445,7 @@ def _lint_inside(repo: Path, folder: Path, kind: str, rows: list, v: list[str],
             what = ("child operations and extensions, directly in its own folder" if held
                     else "no module directory")
             v.append(f"FAIL kind-place {rel}: {article(sub_kind)} {sub_kind} cannot sit here - {article(kind)} {kind} holds {what} "
-                     f"(module law 7)")
+                     f"(module law 2)")
             continue
         parent = folder.relative_to(repo).as_posix()
         rows.append((rel, sub_kind, (sub / "AGENTS.md").is_file(), f"inside {parent}"))

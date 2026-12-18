@@ -5,7 +5,7 @@ Walks every .py file under <repo>/modules/ and fails when code outside
 modules/_entries/ reads the environment: os.environ, os.getenv, the same
 names reached through an alias of os ('import os as o', 'o = os') or
 imported from os, or anything imported from dotenv. An entry is found by its
-location alone (module law 7); no marker inside a file exempts it. Such a
+location alone (module law 2); no marker inside a file exempts it. Such a
 value belongs in instance config, or is a secret an entry reads and passes in.
 
 Walking the real repo skips paths containing assets/fixtures; pointing the

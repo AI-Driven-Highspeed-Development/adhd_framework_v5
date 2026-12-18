@@ -21,10 +21,11 @@ import sys
 from pathlib import Path
 
 STANDARD_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-HOUSE_KEYS = {"category", "version", "requires", "gates", "applies-to", "module"}
+HOUSE_KEYS = {"category", "version", "requires", "gates", "applies-to", "module", "hooks"}
 AREAS = ("dev", "ops", "domain")
 KINDS = ("procedure", "pattern")
 CATEGORIES = {f"{a}-{k}" for a in AREAS for k in KINDS}
+HOOKS = ("before-work", "implement", "after-work")
 PATTERN_SECTIONS = ("## When", "## The way", "## Smells", "## Related", "## DONE means")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MODULE_NAME_RE = re.compile(r"^[mxblc]_[a-z0-9_]+$")
@@ -201,6 +202,20 @@ def check_skill_dir(skill_dir: Path, skills_root: Path | None, all_names: dict[s
             v.append(f"{md}: metadata.module {bound_mod!r} is not a module path - write "
                      f"modules/<m_name>/..., modules/_libraries/l_<name>, "
                      f"modules/_contracts/c_<name>, or modules/_entries/e_<name>.py")
+    raw_hooks = meta.get("hooks", "")
+    if raw_hooks:
+        if cat.startswith("dev-") or kind != "procedure":
+            v.append(f"{md}: metadata.hooks is allowed only on ops-procedure and domain-procedure skills, "
+                     f"not {cat or 'unknown'}")
+        else:
+            seen_hooks: set[str] = set()
+            for item in [h.strip() for h in raw_hooks.split(",") if h.strip()]:
+                if item not in HOOKS:
+                    v.append(f"{md}: unknown metadata.hooks stage {item!r} - closed set is {', '.join(HOOKS)}")
+                elif item in seen_hooks:
+                    v.append(f"{md}: duplicate metadata.hooks stage {item!r}")
+                else:
+                    seen_hooks.add(item)
     body = text.split("---", 2)[-1] if text.count("---") >= 2 else ""
     for other, other_dir in sorted(all_names.items()):
         if other == name or other in requires or not other_dir.parent.name.endswith("-pattern"):

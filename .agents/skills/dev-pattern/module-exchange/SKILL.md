@@ -71,7 +71,7 @@ key     = "sha256:... - acme's publisher key fingerprint"
 
 A list is signed by its curator and is never authoritative: an importer chooses its curators the way it chooses its publishers, and a tampered list can achieve at most one first introduction, because the fingerprint recorded in `adhd.lock` catches every swap afterwards.
 
-**The landing rules, in one breath:** the subtree lands as unedited source - a byte-faithful copy is what keeps the pinned hash and the signature verifiable; a name collision lands under a namespace folder (law 6), never by editing the copy; and every import is an owner's decision written into the lockfile - nothing is discovered, nothing lands by itself.
+**The landing rules, in one breath:** the subtree lands as unedited source - a byte-faithful copy is what keeps the pinned hash and the signature verifiable; a name collision lands under a namespace folder (law 1), never by editing the copy; and every import is an owner's decision written into the lockfile - nothing is discovered, nothing lands by itself.
 
 ## Smells
 Caught by `check_exchange`:

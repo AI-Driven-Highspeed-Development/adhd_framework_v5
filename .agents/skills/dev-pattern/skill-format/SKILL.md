@@ -9,7 +9,7 @@ description: >
   commit hook that runs the gates, and the CI workflow that runs the hook.
 metadata:
   category: dev-pattern
-  version: "3"
+  version: "4"
   requires: ""
   gates: "check_skill, check_gates"
   applies-to: ".agents/skills/**, .githooks/pre-commit, .github/workflows/**"
@@ -74,6 +74,7 @@ Caught by `check_skill`:
 - `no gates`, or `requires unknown skill`.
 - A pattern skill with no `applies-to`, a description that does not open with a question, or a missing section; a procedure skill carrying `applies-to`.
 - A `dev-*` framework skill carrying `metadata.module`, or any skill whose `metadata.module` is not a legal module path under `modules/`.
+- `metadata.hooks` on a `dev-*` or pattern skill, or naming an unknown or duplicate stage outside the closed set `before-work`, `implement`, `after-work`.
 - A pattern skill's name written bare in another skill's body, neither in its `requires` nor as a link.
 - A body over 500 lines.
 - A template placeholder, such as `__THE_SITUATION__`, left in the skill made from a scaffold.
@@ -107,7 +108,7 @@ Review's job:
 - [composition-root-shape](../composition-root-shape/) - named in the create-module excerpt above; the first pattern skill written.
 
 ## Coverage
-`check_skill` walks every `SKILL.md` two levels under the skills root it is given - `<category>/<name>/SKILL.md` - and checks the frontmatter contract, the name against its directory and the closed verb set, the category against its folder, the required sections per kind, the body budget, that every `requires` name exists, that `gates` is present, that `metadata.module` is absent from `dev-*` skills and is a legal module path elsewhere, that pattern-skill names in a body are required or linked, and that no template placeholder is left outside code. Pointed at one skill folder, it checks that skill and reads its neighbours only for names. It does not read `references/`, `scripts/` or `assets/` contents, and knows nothing outside the skills tree.
+`check_skill` walks every `SKILL.md` two levels under the skills root it is given - `<category>/<name>/SKILL.md` - and checks the frontmatter contract, the name against its directory and the closed verb set, the category against its folder, the required sections per kind, the body budget, that every `requires` name exists, that `gates` is present, that `metadata.module` is absent from `dev-*` skills and is a legal module path elsewhere, that `metadata.hooks` appears only on `ops-procedure` and `domain-procedure` skills with unique values from `before-work`, `implement`, `after-work`, that pattern-skill names in a body are required or linked, and that no template placeholder is left outside code. Pointed at one skill folder, it checks that skill and reads its neighbours only for names. It does not read `references/`, `scripts/` or `assets/` contents, and knows nothing outside the skills tree.
 
 `check_gates` reads the `metadata.gates` and `metadata.module` of every skill two levels under `.agents/skills/` in the repository it is given, plus the commit hook and every CI workflow. It checks that each name other than `review` resolves to `<skill>/scripts/<name>.py` or `.sh`, that the script's path appears in the hook or a workflow, that every script the hook runs from a procedure skill runs with `--check`, and that every skill declaring `metadata.module` has that module path present in the repository. It reads each hook line that runs a skill script for file existence and `|| fail=1`, each workflow line for a script the hook runs, and the imports of every Python script the hook or a workflow runs, allowing the standard library and files beside the script, and the docstring of each such script under a pattern skill for that skill's name. It confirms a script is invoked, not that it checks what its skill claims; that is what the gate self-tests in run-tests prove.
 

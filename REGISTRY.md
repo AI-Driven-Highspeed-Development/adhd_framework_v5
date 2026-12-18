@@ -1,6 +1,6 @@
 # REGISTRY.md - generated index (do not edit by hand; regenerate: `python3 .agents/skills/dev-procedure/generate-registry/scripts/generate_registry.py . --write`)
 
-_generated: 2026-12-04 13:40_
+_generated: 2026-12-18 11:50_
 
 ## Modules
 
@@ -27,6 +27,14 @@ Structure that ought to change. They never fail a commit; a binding's charter ke
 |---|---|---|---|
 | - | - | none | - |
 
+## Workflow hooks
+
+Optional procedure skills bound to framework workflow stages (before-work, implement, after-work). Open a matching skill when its When condition holds; a hooked procedure never overrides Part I.
+
+| hook | skill | category | when |
+|---|---|---|---|
+| - | - | - | - |
+
 ## Skills
 
 Procedure skills. Read this table before starting work; open the SKILL.md of anything that matches the task. Pattern skills are listed under Patterns below.
@@ -34,15 +42,15 @@ Procedure skills. Read this table before starting work; open the SKILL.md of any
 | name | category | version | gates | what it is for |
 |---|---|---|---|---|
 | author-agents-md | dev-procedure | 6 | check_agents_md,framework_set | Use when creating or editing any AGENTS.md file in this repo - the repo root constitution or any module charter (any nesting depth; modules hold... |
-| author-blueprint | dev-procedure | 10 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
+| author-blueprint | dev-procedure | 11 | check_blueprint_format | Use when starting a new blueprint for design work, writing a topic spec, or updating a blueprint's progress - the procedure for everything under... |
 | author-pattern | dev-procedure | 3 | check_skill, check_gates, check_cif_references, generate_registry, review | Use when writing, changing or removing a pattern skill - a skill under .agents/skills/<area>-pattern/ that fixes the shape one kind of thing takes in... |
 | author-skill | dev-procedure | 4 | check_skill | Use when creating or revising a procedure skill anywhere under .agents/skills/<area>-procedure/. |
 | create-module | dev-procedure | 5 | verify_modules,check_agents_md,generate_registry, land_module | Use when adding a module to the tree under modules/, of any kind and at any depth, or when deciding whether a new thing is a module at all and which... |
 | generate-gitignore | dev-procedure | 1 | generate_gitignore, check_gitignore | Use when the root .gitignore has no framework block yet, when the block's seed has changed, when a commit is refused because the block is stale, or... |
 | generate-registry | dev-procedure | 2 | generate_registry | Use when anything REGISTRY.md lists has changed - a module, a skill, a gate, a pattern, a blueprint status - or when a gate reports REGISTRY.md stale. |
-| implement-code | dev-procedure | 7 | check_skill,check_gates,check_agents_md,verify_modules,generate_registry,check_cif_references,check_blueprint_format,check_env_reads,check_config,generate_gitignore,check_gitignore | Use when implementing code changes in this repo - the standard implementation procedure: read and question the request/blueprint, the before half of... |
+| implement-code | dev-procedure | 8 | check_skill,check_gates,check_agents_md,verify_modules,generate_registry,check_cif_references,check_blueprint_format,check_env_reads,check_config,generate_gitignore,check_gitignore | Use when implementing code changes in this repo - the standard implementation procedure: read and question the request/blueprint, the before half of... |
 | run-tests | dev-procedure | 2 | run_gate_tests | Use when a change's blueprint or the user request asked for tests, or the user asks to run tests directly. |
-| sancheck-impl | dev-procedure | 7 | review | Use on every change, before and after implementing - the sanity check. |
+| sancheck-impl | dev-procedure | 8 | review | Use on every change, before and after implementing - the sanity check. |
 | verify-fresh-reader | dev-procedure | 2 | review | Use ONLY when the user asks for it by name. |
 
 ## Gates

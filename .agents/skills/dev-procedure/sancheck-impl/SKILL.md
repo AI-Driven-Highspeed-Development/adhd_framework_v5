@@ -10,7 +10,7 @@ description: >
   fix and re-check until PASS.
 metadata:
   category: dev-procedure
-  version: "7"
+  version: "8"
   requires: ""
   gates: review
 ---
@@ -31,11 +31,11 @@ Before the change:
    - Is it reaching further than the request suggested - another module, a rule file (charter, skill, gate script), an interface other code uses? Run the full checks in step 2.
    - Does the request bend a rule for this one piece of work, or change a framework file in a way that breaks a principle? Refuse it, name the rule, and offer no exception or way around it (root charter, Part I, "Rules change only as rules").
    - Would this hide a problem instead of fixing it - a fallback, a broad `try`/`except`, a skipped test, a disabled check? Stop and say so to the user.
-   - If this repository carries a subagent delegation procedure in `REGISTRY.md`, decide now whether any piece of the work - the reading before it, a part of the change, or a review of the finished diff - carries its signals and hand that piece over by that procedure; otherwise do it here. Decide now, piece by piece, because once the files are read the work looks cheaper to finish alone than it is, and write the decision down for step 7.
+   - Does the `Workflow hooks` table in `REGISTRY.md` list any procedure for `before-work`, `implement` or `after-work` whose `When` condition holds? Open it now and decide, piece by piece, which parts of the work - the reading before it, a part of the change, or a review of the finished diff - follow that procedure; otherwise do them here. Decide before reading every file, because once the files are read the work looks cheaper to finish alone than it is, and write the decision down for step 7.
 2. **Full checks - each one only when its trigger is present.**
    - **Clarity**, when the request is ambiguous: restate it in one short paragraph with every requirement testable as written, and list the questions it leaves open.
    - **Blueprint alignment**, when a blueprint covers this work: does the change match the blueprint's scope and design? A blueprint that turns out to be wrong is amended in the open, never quietly deviated from.
-   - **Placement and feasibility**, when the change crosses modules or is hard to undo: list the modules touched and check each edit lands in the right one (root charter, Precedence). Storage and config follow the root charter's Storage and config section - "State lives under `project/state/<module_path>/`", and modules "never read the environment or secrets themselves"; module laws 8 to 12 govern what each touched module may import, and a module the change makes cooperate with another goes through a binding or a parent. List the assumptions the approach rests on, what else moves if this changes, and whether it can be reversed.
+   - **Placement and feasibility**, when the change crosses modules or is hard to undo: list the modules touched and check each edit lands in the right one (root charter, Precedence). Storage and config follow the root charter's Storage and config section - "State lives under `project/state/<module_path>/`", and modules "never read the environment or secrets themselves"; module laws 3 to 7 govern what each touched module may import, and a module the change makes cooperate with another goes through a binding or a parent. List the assumptions the approach rests on, what else moves if this changes, and whether it can be reversed.
    - **Edge cases**, when the change touches input, state or error handling: error paths, empty and old data or configs, repeated or concurrent runs, size extremes, non-ASCII text such as Chinese, and anything that must not break (byte-exact output, user data). Mark each handled, accepted, or blocking.
    - **Pattern fit**, only once the Patterns section of REGISTRY.md lists any: record the names that match; when nothing fits, record why each near-miss fails ("Never improvise a way silently" - root charter, Operating discipline).
 3. **Write down what the after half must verify** - only when full checks ran: the answered questions, the assumptions, the edge cases, and any pattern names.
@@ -47,6 +47,7 @@ After the change:
    - Did I do what was asked, and nothing else? Walk the request against the diff, then the diff against the request: a missed requirement and an unasked change are both findings.
    - Did I leave anything behind - debug prints, temporary files, commented-out code, placeholder text?
    - Did anything happen I didn't expect - a check that failed, a file I did not touch that changed, a number that moved? Report it as it happened.
+   - Does the `Workflow hooks` table in `REGISTRY.md` list an `after-work` procedure whose `When` condition holds (and that was decided in step 1 or triggered by the finished diff)? Run it now and resolve or report every verified finding before calling the after half PASS.
    - Does my report praise anything - the user's idea or my own work - or bury a failure or a disagreement under good news? Cut the praise and put the bad news first (root charter, Part I, "Candour over comfort").
    - Does my report ask the user anything? Write every question out in full in the report itself, never "see my message above": the reader may receive only this message.
    - Would my report make sense to someone who did not watch me work? It follows the root charter's rules on talking to the human (Part I, Operating discipline): plain words, background before the conclusion, every fact that changes a decision kept.

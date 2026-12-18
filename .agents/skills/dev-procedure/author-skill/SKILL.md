@@ -23,7 +23,7 @@ Creating a new procedure skill, or editing an existing one, under `dev-procedure
 2. **Pick the category and the name.** The area is `dev` for work on the codebase, `ops` for running a deployment, `domain` for one product area. The name starts with a verb from the closed set in skill-format's contract. If the name needs an "and", it is two skills.
 3. **Copy the scaffold** `assets/procedure-SKILL.md.tmpl` from skill-format to `<area>-procedure/<name>/SKILL.md` and fill every `__PLACEHOLDER__`.
 4. **List in `requires` the pattern skill of every kind of thing the procedure creates or edits,** and write steps that make the result match it rather than restating its rules.
-5. **Name a real check in `gates`** - a gate script some pattern skill owns, a tool of this skill, or `review` when the output is a judgement no script can make - and make DONE means cite its output.
+5. **Name a real check in `gates`** - a gate script some pattern skill owns, a tool of this skill, or `review` when the output is a judgement no script can make - and make DONE means cite its output. No rule or mechanism enters the framework without a way to check it, because an unchecked rule teaches readers that rules are optional.
 6. **Read it back with only this file - mandatory before gating.** Run the "only this file" check in [sancheck-impl](../sancheck-impl/SKILL.md) on every file you wrote, and fix every hit in place.
 7. **Run the gate and regenerate the registry,** since the Skills table lists every procedure skill: follow `generate-registry`.
 

@@ -109,6 +109,7 @@ def skill_rows(repo: Path) -> list[dict]:
             "version": meta.get("version", "?"),
             "gates": meta.get("gates", ""),
             "applies_to": meta.get("applies-to", ""),
+            "hooks": [h.strip() for h in meta.get("hooks", "").split(",") if h.strip()],
             "description": first_sentence(desc),
             "question": question + "?" if rest else "",
             "trigger": first_sentence(rest) if rest else "",
@@ -192,6 +193,19 @@ def render(repo: Path) -> str:
             "| module | warning | detail | kept |", "|---|---|---|---|"]
     out += [f"| {w['module']} | {w['code']} | {w['detail']} | {'yes' if w['kept'] else 'no'} |"
             for w in facts["warnings"]] or ["| - | - | none | - |"]
+    hook_order = ("before-work", "implement", "after-work")
+    hook_rows: list[str] = []
+    for stage in hook_order:
+        for s in skills:
+            if s["kind"] != "pattern" and stage in s["hooks"]:
+                hook_rows.append(f"| {stage} | {s['name']} | {s['category']} | {s['description'] or '-'} |")
+    out += render_table(
+        ["", "## Workflow hooks", "",
+         "Optional procedure skills bound to framework workflow stages (before-work, implement, after-work). "
+         "Open a matching skill when its When condition holds; a hooked procedure never overrides Part I.", ""],
+        "| hook | skill | category | when |",
+        hook_rows,
+    )
     out += ["", "## Skills", "",
             "Procedure skills. Read this table before starting work; open the SKILL.md of anything that "
             "matches the task. Pattern skills are listed under Patterns below.",
